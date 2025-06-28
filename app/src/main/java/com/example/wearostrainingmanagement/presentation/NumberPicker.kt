@@ -33,7 +33,6 @@ import androidx.wear.compose.material.Picker
 import androidx.wear.compose.material.PickerState
 import androidx.wear.compose.material.Text
 import androidx.wear.compose.material.rememberPickerState
-import androidx.wear.compose.ui.tooling.preview.WearPreviewDevices
 
 const val SETS_PAGE = 0
 const val REST_PAGE = 1
@@ -149,7 +148,6 @@ fun PickerPage(
     }
 }
 
-@WearPreviewDevices
 @Composable
 fun NumberPickerScreenPreview() {
     MaterialTheme {

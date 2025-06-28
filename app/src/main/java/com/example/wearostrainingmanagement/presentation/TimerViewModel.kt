@@ -1,6 +1,5 @@
 package com.example.wearostrainingmanagement.presentation
 
-import android.util.Log // Added for logging
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -23,8 +22,6 @@ import com.example.wearostrainingmanagement.presentation.ActivityPhase // Added 
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class TimerViewModel : ViewModel() {
-
-    private val TAG = "TimerViewModelLogs" // Logging tag
 
     // Core timer states
     private val _remainingTimeMillis = MutableStateFlow(0L)
@@ -106,39 +103,29 @@ class TimerViewModel : ViewModel() {
 
     fun setRestTime(minutes: Int, seconds: Int) {
         val totalMillis = (minutes * 60 + seconds) * 1000L
-        Log.d(TAG, "setRestTime: $minutes min, $seconds sec (total: $totalMillis ms). Current _restTimeMillis: ${_restTimeMillis.value}")
         if (totalMillis > 0) {
             _restTimeMillis.update { totalMillis }
-            Log.d(TAG, "setRestTime: Updated _restTimeMillis to $totalMillis.")
         } else {
             _restTimeMillis.update { 0L } // Explicitly set to 0
-            Log.d(TAG, "setRestTime: totalMillis was 0 or less. _restTimeMillis set to 0.")
         }
     }
 
     fun setTotalSets(sets: Int) {
-        Log.d(TAG, "setTotalSets: $sets sets. Current _totalSets: ${_totalSets.value}")
         if (sets > 0) {
             _totalSets.update { sets }
-            Log.d(TAG, "setTotalSets: Updated _totalSets to $sets.")
         } else {
             _totalSets.update { 1 } // Default to 1 if invalid
-            Log.d(TAG, "setTotalSets: sets was 0 or less. _totalSets defaulted to 1.")
         }
     }
 
     fun startWorkout(restMinutes: Int, restSeconds: Int, sets: Int) {
         val newRestTimeMillis = ((restMinutes * 60 + restSeconds) * 1000L) + 100L
-        Log.d(TAG, "startWorkout: Received restTime: $restMinutes min $restSeconds sec ($newRestTimeMillis ms), sets: $sets")
-        Log.d(TAG, "startWorkout: Current ViewModel _restTimeMillis: ${_restTimeMillis.value}, _totalSets: ${_totalSets.value}")
 
         if (newRestTimeMillis <= 0L || sets <= 0) {
-            Log.w(TAG, "startWorkout: Validation FAILED. Rest time or sets invalid from parameters.")
             if (_restTimeMillis.value < 0L && newRestTimeMillis >= 0L) _restTimeMillis.update{ newRestTimeMillis } // Allow 0 rest
             if (_totalSets.value <= 0 && sets > 0) _totalSets.update { sets }
             return
         }
-        Log.d(TAG, "startWorkout: Validation PASSED with parameters.")
 
         // Update the ViewModel's primary configuration with these new values
         _restTimeMillis.update { newRestTimeMillis } // Set rest time
@@ -148,12 +135,10 @@ class TimerViewModel : ViewModel() {
         _currentSet.update { 1 }
         _activityPhase.update { ActivityPhase.REST }
         _remainingTimeMillis.update { newRestTimeMillis } // Use the validated parameter
-        Log.d(TAG, "startWorkout: Workout STARTED. Phase: REST, State: PAUSED, Remaining: $newRestTimeMillis, Sets: $sets")
     }
 
 
     fun toggleStartPause() {
-        Log.d(TAG, "toggleStartPause: Current phase: ${activityPhase.value}, state: ${timerState.value}")
         // If IDLE or COMPLETED, and trying to start/resume, initiate a new workout.
         if ((_activityPhase.value == ActivityPhase.IDLE || _activityPhase.value == ActivityPhase.COMPLETED) &&
             (_timerState.value == TimerState.RESET || _timerState.value == TimerState.PAUSED)) {
@@ -194,9 +179,6 @@ class TimerViewModel : ViewModel() {
                         _activityPhase.update { ActivityPhase.REST }
                         _remainingTimeMillis.update { _restTimeMillis.value }
                         _timerState.update { TimerState.RUNNING }
-                        Log.d(TAG, "toggleStartPause: Resuming from RESET with current ViewModel values.")
-                    } else {
-                        Log.w(TAG, "toggleStartPause: Cannot resume from RESET, rest time or sets invalid in ViewModel.")
                     }
                  } else if (_remainingTimeMillis.value > 0L) { // If reset mid-phase (e.g. after config change)
                     _timerState.update { TimerState.RUNNING }
@@ -206,13 +188,11 @@ class TimerViewModel : ViewModel() {
     }
 
     fun resetTimer() {
-        Log.d(TAG, "resetTimer: Called. Current _restTimeMillis: ${_restTimeMillis.value}")
         _activityPhase.update { ActivityPhase.IDLE }
         _timerState.update { TimerState.RESET }
         _currentSet.update { 1 }
         // When resetting, remaining time should reflect the currently configured rest time for the IDLE screen
         _remainingTimeMillis.update { _restTimeMillis.value.takeIf { it >= 0 } ?: 0L } // Allow 0
-        Log.d(TAG, "resetTimer: Reset complete. Phase: IDLE, State: RESET, Remaining: ${_remainingTimeMillis.value}")
         // Note: MainActivity's LaunchedEffect(activityPhase) will re-push picker values to ViewModel
         // ensuring consistency if pickers were changed before reset.
     }
