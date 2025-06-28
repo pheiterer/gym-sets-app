@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -13,17 +14,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.Box
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -39,13 +35,6 @@ import androidx.wear.compose.material.CircularProgressIndicator
 import androidx.wear.compose.material.Icon
 import androidx.wear.compose.material.MaterialTheme
 import androidx.wear.compose.material.Text
-import com.airbnb.lottie.compose.LottieAnimation
-import com.airbnb.lottie.compose.LottieCompositionSpec
-import com.airbnb.lottie.compose.animateLottieCompositionAsState
-import com.airbnb.lottie.compose.rememberLottieComposition
-import com.example.wearostrainingmanagement.R
-
-// NumberPickerScreen is in the same package
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -61,36 +50,8 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun MyApp() {
-    var showSplash by remember { mutableStateOf(true) }
-
-    if (showSplash) {
-        SplashScreen(onAnimationFinish = { showSplash = false })
-    } else {
-        TimerAppScreen()
-    }
+    TimerAppScreen()
 }
-
-@Composable
-fun SplashScreen(onAnimationFinish: () -> Unit) {
-    val composition by rememberLottieComposition(LottieCompositionSpec.RawRes(R.raw.splash_screen))
-    val progress by animateLottieCompositionAsState(
-        composition,
-        iterations = 1
-    )
-
-    LaunchedEffect(progress) {
-        if (progress == 1f) {
-            onAnimationFinish()
-        }
-    }
-
-    LottieAnimation(
-        composition,
-        progress = { progress },
-        modifier = Modifier.fillMaxSize()
-    )
-}
-
 
 @Composable
 internal fun TimerAppScreen(timerViewModel: TimerViewModel = viewModel()) {
@@ -132,6 +93,7 @@ internal fun TimerAppScreen(timerViewModel: TimerViewModel = viewModel()) {
                     }
                 )
             }
+
             ActivityPhase.REST -> {
                 Box(
                     modifier = Modifier.fillMaxSize(),
@@ -149,7 +111,9 @@ internal fun TimerAppScreen(timerViewModel: TimerViewModel = viewModel()) {
 
                     // Active Timer Display (remains largely the same)
                     Column(
-                        modifier = Modifier.fillMaxSize().padding(16.dp),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(16.dp),
                         verticalArrangement = Arrangement.Center,
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
@@ -202,6 +166,7 @@ internal fun TimerAppScreen(timerViewModel: TimerViewModel = viewModel()) {
                     }
                 }
             }
+
             else -> {
                 // Handle other cases if any
             }
