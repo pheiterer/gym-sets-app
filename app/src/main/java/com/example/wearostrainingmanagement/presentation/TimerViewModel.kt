@@ -15,12 +15,18 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.launch
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class TimerViewModel : ViewModel() {
+
+    private val _vibrationEffect = MutableSharedFlow<Unit>(replay = 0)
+    val vibrationEffect = _vibrationEffect.asSharedFlow()
 
     // Core timer states
     private val _remainingTimeMillis = MutableStateFlow(0L)
@@ -79,6 +85,9 @@ class TimerViewModel : ViewModel() {
     private fun handleTimerCompletion() {
         when (_activityPhase.value) {
             ActivityPhase.REST -> {
+                viewModelScope.launch {
+                    _vibrationEffect.emit(Unit)
+                }
                 if (_currentSet.value < _totalSets.value) {
                     // Pause and wait for user to start next set
                     _currentSet.update { it + 1 }
