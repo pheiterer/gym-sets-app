@@ -39,7 +39,7 @@ android {
         compose = true
     }
     composeOptions {
-        kotlinCompilerExtensionVersion = "1.5.1"
+        kotlinCompilerExtensionVersion = "1.5.2"
     }
     packaging {
         resources {
@@ -61,7 +61,6 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.compose.v260)
     implementation (libs.androidx.material.icons.extended)
     implementation(libs.androidx.wear.tooling.preview)
-    implementation(libs.androidx.compose.ui.tooling)
     implementation(libs.core.splashscreen) // ✅ REQUIRED
     androidTestImplementation(platform(libs.compose.bom))
     androidTestImplementation(libs.ui.test.junit4)

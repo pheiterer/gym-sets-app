@@ -1,5 +1,6 @@
 package com.example.wearostrainingmanagement.presentation
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -38,7 +39,7 @@ const val SETS_PAGE = 0
 const val REST_PAGE = 1
 const val TOTAL_PAGES = 2
 
-@OptIn(ExperimentalWearFoundationApi::class)
+@OptIn(ExperimentalWearFoundationApi::class, ExperimentalFoundationApi::class)
 @Composable
 fun NumberPickerScreen(
     onTimerStart: (sets: Int, restTimeSeconds: Int) -> Unit
@@ -145,12 +146,5 @@ fun PickerPage(
                 )
             }
         }
-    }
-}
-
-@Composable
-fun NumberPickerScreenPreview() {
-    MaterialTheme {
-        NumberPickerScreen(onTimerStart = { _, _ -> })
     }
 }

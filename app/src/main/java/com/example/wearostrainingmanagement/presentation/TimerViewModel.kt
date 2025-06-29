@@ -17,7 +17,6 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
-import com.example.wearostrainingmanagement.presentation.ActivityPhase // Added import
 
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -36,7 +35,6 @@ class TimerViewModel : ViewModel() {
     val currentSet = _currentSet.asStateFlow()
 
     private val _restTimeMillis = MutableStateFlow(15000L) // Default 15 seconds rest
-    val restTimeMillis = _restTimeMillis.asStateFlow()
 
     private val _activityPhase = MutableStateFlow(ActivityPhase.IDLE)
     val activityPhase = _activityPhase.asStateFlow()
@@ -101,23 +99,6 @@ class TimerViewModel : ViewModel() {
         // If it was paused, it remains paused with the new phase/time loaded
     }
 
-    fun setRestTime(minutes: Int, seconds: Int) {
-        val totalMillis = (minutes * 60 + seconds) * 1000L
-        if (totalMillis > 0) {
-            _restTimeMillis.update { totalMillis }
-        } else {
-            _restTimeMillis.update { 0L } // Explicitly set to 0
-        }
-    }
-
-    fun setTotalSets(sets: Int) {
-        if (sets > 0) {
-            _totalSets.update { sets }
-        } else {
-            _totalSets.update { 1 } // Default to 1 if invalid
-        }
-    }
-
     fun startWorkout(restMinutes: Int, restSeconds: Int, sets: Int) {
         val newRestTimeMillis = ((restMinutes * 60 + restSeconds) * 1000L) + 100L
 
@@ -127,7 +108,6 @@ class TimerViewModel : ViewModel() {
             return
         }
 
-        // Update the ViewModel's primary configuration with these new values
         _restTimeMillis.update { newRestTimeMillis } // Set rest time
         _totalSets.update { sets }
 
@@ -195,6 +175,10 @@ class TimerViewModel : ViewModel() {
         _remainingTimeMillis.update { _restTimeMillis.value.takeIf { it >= 0 } ?: 0L } // Allow 0
         // Note: MainActivity's LaunchedEffect(activityPhase) will re-push picker values to ViewModel
         // ensuring consistency if pickers were changed before reset.
+    }
+
+    fun resetRestTime() {
+        _remainingTimeMillis.update { _restTimeMillis.value }
     }
 
     /**
