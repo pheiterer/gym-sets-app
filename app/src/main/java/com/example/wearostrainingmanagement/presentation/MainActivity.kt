@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -127,40 +129,63 @@ internal fun TimerAppScreen(timerViewModel: TimerViewModel = viewModel()) {
                             style = MaterialTheme.typography.body1
                         )
                         Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = timerText,
-                            fontSize = 48.sp,
-                            fontWeight = FontWeight.Bold,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.weight(1f) // Takes available vertical space
-                        )
-                        Spacer(modifier = Modifier.height(16.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.Center,
-                            verticalAlignment = Alignment.CenterVertically
+                        BoxWithConstraints(
+                            modifier = Modifier.weight(1f),
+                            contentAlignment = Alignment.Center
                         ) {
-                            Button(
-                                onClick = { timerViewModel.toggleStartPause() },
-                                modifier = Modifier.size(ButtonDefaults.LargeButtonSize)
-                            ) {
-                                Icon(
-                                    imageVector = if (timerState == TimerState.RUNNING) Icons.Default.Pause else Icons.Default.PlayArrow,
-                                    contentDescription = if (timerState == TimerState.RUNNING) "Pause" else "Resume",
-                                    modifier = Modifier.size(ButtonDefaults.LargeIconSize)
-                                )
+                            val fontSize = (maxHeight / 2).value.sp
+                            Text(
+                                text = timerText,
+                                fontSize = fontSize,
+                                fontWeight = FontWeight.Bold,
+                                textAlign = TextAlign.Center,
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            if (timerState == TimerState.PAUSED) {
+                                Button(
+                                    onClick = { timerViewModel.resetRestTime() },
+                                    modifier = Modifier.size(ButtonDefaults.ExtraSmallButtonSize),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Refresh,
+                                        contentDescription = "Reset Rest Time",
+                                        modifier = Modifier.size(ButtonDefaults.SmallIconSize)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.height(4.dp))
                             }
-                            Spacer(modifier = Modifier.width(16.dp))
-                            Button(
-                                onClick = { timerViewModel.resetTimer() },
-                                modifier = Modifier.size(ButtonDefaults.LargeButtonSize),
-                                colors = ButtonDefaults.buttonColors(backgroundColor = MaterialTheme.colors.error)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Icon(
-                                    imageVector = Icons.Default.Stop,
-                                    contentDescription = "Stop Workout",
-                                    modifier = Modifier.size(ButtonDefaults.LargeIconSize)
-                                )
+                                Button(
+                                    onClick = { timerViewModel.toggleStartPause() },
+                                    modifier = Modifier.size(ButtonDefaults.DefaultButtonSize)
+                                ) {
+                                    Icon(
+                                        imageVector = if (timerState == TimerState.RUNNING) Icons.Default.Pause else Icons.Default.PlayArrow,
+                                        contentDescription = if (timerState == TimerState.RUNNING) "Pause" else "Resume",
+                                        modifier = Modifier.size(ButtonDefaults.DefaultIconSize)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Button(
+                                    onClick = { timerViewModel.resetTimer() },
+                                    modifier = Modifier.size(ButtonDefaults.DefaultButtonSize),
+                                    colors = ButtonDefaults.buttonColors(backgroundColor = MaterialTheme.colors.error)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Stop,
+                                        contentDescription = "Stop Workout",
+                                        modifier = Modifier.size(ButtonDefaults.DefaultIconSize)
+                                    )
+                                }
                             }
                         }
                     }
