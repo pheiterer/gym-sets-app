@@ -20,10 +20,12 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Stop
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -105,7 +107,15 @@ internal fun TimerAppScreen(timerViewModel: TimerViewModel = viewModel()) {
             }
             ActivityPhase.REST -> {
                 Box(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .pointerInput(Unit) {
+                            detectTapGestures(
+                                onDoubleTap = {
+                                    timerViewModel.toggleStartPause()
+                                }
+                            )
+                        },
                     contentAlignment = Alignment.Center
                 ) {
                     if (timerState == TimerState.RUNNING) {
@@ -223,7 +233,7 @@ fun WorkoutCompletedScreen(
             style = MaterialTheme.typography.title2,
             textAlign = TextAlign.Center
         )
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(16.dp))
         Button(
             onClick = onStartAgain,
             modifier = Modifier.fillMaxWidth()
