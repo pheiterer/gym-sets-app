@@ -61,3 +61,18 @@ fun TimerAppScreenPreview_Rest_Paused_With_Reset() {
         TimerAppScreen(timerViewModel = viewModel)
     }
 }
+
+@Preview(device = WearDevices.SMALL_ROUND, showSystemUi = true, name = "Finished State")
+@Composable
+fun TimerAppScreenPreview_Finished_State() {
+    val viewModel = TimerViewModel()
+    viewModel.setPreviewState(
+        phase = ActivityPhase.COMPLETED,
+        state = TimerState.PAUSED,
+        sets = 1,
+        time = 5000L
+    )
+    WearOsTrainingManagementTheme {
+        TimerAppScreen(timerViewModel = viewModel)
+    }
+}

@@ -35,6 +35,7 @@ class TimerViewModel : ViewModel() {
     val currentSet = _currentSet.asStateFlow()
 
     private val _restTimeMillis = MutableStateFlow(15000L) // Default 15 seconds rest
+    val totalRestTime = _restTimeMillis.asStateFlow()
 
     private val _activityPhase = MutableStateFlow(ActivityPhase.IDLE)
     val activityPhase = _activityPhase.asStateFlow()

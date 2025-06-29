@@ -4,8 +4,8 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -74,19 +74,12 @@ internal fun TimerAppScreen(timerViewModel: TimerViewModel = viewModel()) {
         verticalArrangement = Arrangement.Center
     ) {
         when (activityPhase) {
-            ActivityPhase.IDLE, ActivityPhase.COMPLETED -> {
-                if (activityPhase == ActivityPhase.COMPLETED) {
-                    // Optionally, show a completion message before NumberPickerScreen or integrate it.
-                    // For simplicity, NumberPickerScreen will just show.
-                    // If a distinct "Workout Complete!" message is needed before showing pickers again,
-                    // this logic would need to be more complex, perhaps by adding a state to TimerAppScreen.
-                }
+            ActivityPhase.IDLE -> {
                 NumberPickerScreen(
                     onTimerStart = { sets, restTimeSec ->
                         val restMinutes = restTimeSec / 60
                         val restSeconds = restTimeSec % 60
 
-                        // The startWorkout method now handles setting these values internally.
                         timerViewModel.startWorkout(
                             restMinutes = restMinutes,
                             restSeconds = restSeconds,
@@ -95,7 +88,21 @@ internal fun TimerAppScreen(timerViewModel: TimerViewModel = viewModel()) {
                     }
                 )
             }
-
+            ActivityPhase.COMPLETED -> {
+                WorkoutCompletedScreen(
+                    onStartAgain = {
+                        val restTimeSec = timerViewModel.totalRestTime.value / 1000
+                        val restMinutes = restTimeSec / 60
+                        val restSeconds = restTimeSec % 60
+                        timerViewModel.startWorkout(
+                            restMinutes = restMinutes.toInt(),
+                            restSeconds = restSeconds.toInt(),
+                            sets = totalSets
+                        )
+                    },
+                    onReturnToStart = { timerViewModel.resetTimer() }
+                )
+            }
             ActivityPhase.REST -> {
                 Box(
                     modifier = Modifier.fillMaxSize(),
@@ -195,6 +202,40 @@ internal fun TimerAppScreen(timerViewModel: TimerViewModel = viewModel()) {
             else -> {
                 // Handle other cases if any
             }
+        }
+    }
+}
+
+@Composable
+fun WorkoutCompletedScreen(
+    onStartAgain: () -> Unit,
+    onReturnToStart: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(16.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = "Workout Complete!",
+            style = MaterialTheme.typography.title2,
+            textAlign = TextAlign.Center
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Button(
+            onClick = onStartAgain,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Start Again")
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        Button(
+            onClick = onReturnToStart,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Return to Start")
         }
     }
 }
