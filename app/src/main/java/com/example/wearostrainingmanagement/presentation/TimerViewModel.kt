@@ -2,46 +2,37 @@ package com.example.wearostrainingmanagement.presentation
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.launchIn
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.onEach
-import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 
+sealed interface TimerCommand {
+    data class Start(val duration: Long) : TimerCommand
+    object Pause : TimerCommand
+    object Stop : TimerCommand
+}
 
-@OptIn(ExperimentalCoroutinesApi::class)
 class TimerViewModel : ViewModel() {
+
+    private val _command = MutableSharedFlow<TimerCommand>()
+    val command = _command.asSharedFlow()
 
     private val _vibrationEffect = MutableSharedFlow<Unit>(replay = 0)
     val vibrationEffect = _vibrationEffect.asSharedFlow()
 
-    // Core timer states
     private val _remainingTimeMillis = MutableStateFlow(0L)
+
     private val _timerState = MutableStateFlow(TimerState.RESET)
     val timerState = _timerState.asStateFlow()
 
-    // Set and Rest configuration
-    private val _totalSets = MutableStateFlow(1) // Default to 1 set
+    private val _totalSets = MutableStateFlow(1)
     val totalSets = _totalSets.asStateFlow()
 
     private val _currentSet = MutableStateFlow(1)
     val currentSet = _currentSet.asStateFlow()
 
-    private val _restTimeMillis = MutableStateFlow(15000L) // Default 15 seconds rest
-    val totalRestTime = _restTimeMillis.asStateFlow()
+    private val _restTimeMillis = MutableStateFlow(15000L)
 
     private val _activityPhase = MutableStateFlow(ActivityPhase.IDLE)
     val activityPhase = _activityPhase.asStateFlow()
@@ -63,154 +54,84 @@ class TimerViewModel : ViewModel() {
             "00:00"
         )
 
-    init {
-        timerState
-            .flatMapLatest { state ->
-                getCountdownFlow(isRunning = state == TimerState.RUNNING && _remainingTimeMillis.value > 0)
-            }
-            .onEach {
-                _remainingTimeMillis.update { currentTime ->
-                    val newTime = currentTime - 100 // Countdown interval
-                    if (newTime <= 0L) {
-                        handleTimerCompletion()
-                        0L
-                    } else {
-                        newTime
-                    }
-                }
-            }
-            .launchIn(viewModelScope)
+    fun updateRemainingTime(time: Long) {
+        _remainingTimeMillis.value = time
     }
 
-    private fun handleTimerCompletion() {
+    fun updateTimerState(isRunning: Boolean) {
+        val newState = if (isRunning) TimerState.RUNNING else TimerState.PAUSED
+        if (_timerState.value != TimerState.RESET) { // Avoid overriding RESET state
+            _timerState.value = newState
+        }
+    }
+
+    fun handleTimerCompletion() {
         when (_activityPhase.value) {
             ActivityPhase.REST -> {
                 viewModelScope.launch {
                     _vibrationEffect.emit(Unit)
                 }
                 if (_currentSet.value < _totalSets.value) {
-                    // Pause and wait for user to start next set
-                    _currentSet.update { it + 1 }
-                    _timerState.update { TimerState.PAUSED }
-                    _remainingTimeMillis.update { _restTimeMillis.value }
+                    _currentSet.value += 1
+                    _timerState.value = TimerState.PAUSED
+                    _remainingTimeMillis.value = _restTimeMillis.value
                 } else {
-                    // All sets completed
-                    _activityPhase.update { ActivityPhase.COMPLETED }
-                    _timerState.update { TimerState.RESET } // Or a new "FINISHED" state
+                    _activityPhase.value = ActivityPhase.COMPLETED
+                    _timerState.value = TimerState.RESET
                 }
             }
-            ActivityPhase.IDLE, ActivityPhase.COMPLETED -> {
-                // Should not happen if timer completes in these states, but reset just in case
-                _timerState.update { TimerState.RESET }
-                _activityPhase.update { ActivityPhase.IDLE }
+            else -> {
+                _timerState.value = TimerState.RESET
+                _activityPhase.value = ActivityPhase.IDLE
             }
         }
-        // If the timer was running, it should continue with the new phase/time
-        // If it was paused, it remains paused with the new phase/time loaded
     }
 
     fun startWorkout(restMinutes: Int, restSeconds: Int, sets: Int) {
-        val newRestTimeMillis = ((restMinutes * 60 + restSeconds) * 1000L) + 100L
+        val newRestTimeMillis = ((restMinutes * 60 + restSeconds) * 1000L)
 
-        if (newRestTimeMillis <= 0L || sets <= 0) {
-            if (_restTimeMillis.value < 0L && newRestTimeMillis >= 0L) _restTimeMillis.update{ newRestTimeMillis } // Allow 0 rest
-            if (_totalSets.value <= 0 && sets > 0) _totalSets.update { sets }
-            return
-        }
+        if (newRestTimeMillis <= 0L || sets <= 0) return
 
-        _restTimeMillis.update { newRestTimeMillis } // Set rest time
-        _totalSets.update { sets }
-
-        _timerState.update { TimerState.PAUSED }
-        _currentSet.update { 1 }
-        _activityPhase.update { ActivityPhase.REST }
-        _remainingTimeMillis.update { newRestTimeMillis } // Use the validated parameter
+        _restTimeMillis.value = newRestTimeMillis
+        _totalSets.value = sets
+        _currentSet.value = 1
+        _activityPhase.value = ActivityPhase.REST
+        _remainingTimeMillis.value = newRestTimeMillis
+        _timerState.value = TimerState.PAUSED // Start in paused state
     }
 
-
     fun toggleStartPause() {
-        // If IDLE or COMPLETED, and trying to start/resume, initiate a new workout.
-        if ((_activityPhase.value == ActivityPhase.IDLE || _activityPhase.value == ActivityPhase.COMPLETED) &&
-            (_timerState.value == TimerState.RESET || _timerState.value == TimerState.PAUSED)) {
-            if (_restTimeMillis.value > 0 && _totalSets.value > 0) {
-                // When starting from IDLE/COMPLETED via toggle, use current ViewModel values for all params
-                startWorkout(
-                    restMinutes = _restTimeMillis.value.toInt() / 1000 / 60,
-                    restSeconds = (_restTimeMillis.value.toInt() / 1000) % 60,
-                    sets = _totalSets.value
-                )
-            }
-            return
-        }
-
-        // Standard toggle for RUNNING/PAUSED states during WORK or REST phases
-        when (_timerState.value) {
-            TimerState.RUNNING -> _timerState.update { TimerState.PAUSED }
-            TimerState.PAUSED -> {
-                if (_remainingTimeMillis.value > 0L) {
-                    _timerState.update { TimerState.RUNNING }
-                } else {
-                    // If paused and time is zero, might mean it was paused right at completion
-                    // Or an edge case. Resetting or handling specific phase logic might be needed.
-                    handleTimerCompletion() // Re-evaluate based on current phase
+        viewModelScope.launch {
+            if (_activityPhase.value == ActivityPhase.COMPLETED || _timerState.value == TimerState.RESET) {
+                _currentSet.value = 1
+                _activityPhase.value = ActivityPhase.REST
+                _remainingTimeMillis.value = _restTimeMillis.value
+                _timerState.value = TimerState.PAUSED
+            } else if (_timerState.value == TimerState.RUNNING) {
+                _command.emit(TimerCommand.Pause)
+            } else {
+                if (_remainingTimeMillis.value > 0) {
+                    _command.emit(TimerCommand.Start(_remainingTimeMillis.value))
                 }
-            }
-            TimerState.RESET -> {
-                 if (_activityPhase.value == ActivityPhase.IDLE || _activityPhase.value == ActivityPhase.COMPLETED) {
-                    // When toggling from RESET in IDLE/COMPLETED, we should use the *current* ViewModel values
-                    // which should have been updated by the pickers' LaunchedEffects.
-                    // The startWorkout function called by the button will pass explicit picker values.
-                    // This path in toggleStartPause is more for resuming a paused-then-reset-mid-workout scenario,
-                    // or if another UI element could trigger a start without explicit parameters.
-                    // For now, relying on the button's startWorkout call with parameters is safer.
-                    if (_restTimeMillis.value > 0 && _totalSets.value > 0) {
-                        // Re-initialize with current ViewModel state if trying to "resume" from a generic reset.
-                        _currentSet.update { 1 }
-                        _activityPhase.update { ActivityPhase.REST }
-                        _remainingTimeMillis.update { _restTimeMillis.value }
-                        _timerState.update { TimerState.RUNNING }
-                    }
-                 } else if (_remainingTimeMillis.value > 0L) { // If reset mid-phase (e.g. after config change)
-                    _timerState.update { TimerState.RUNNING }
-                 }
             }
         }
     }
 
     fun resetTimer() {
-        _activityPhase.update { ActivityPhase.IDLE }
-        _timerState.update { TimerState.RESET }
-        _currentSet.update { 1 }
-        // When resetting, remaining time should reflect the currently configured rest time for the IDLE screen
-        _remainingTimeMillis.update { _restTimeMillis.value.takeIf { it >= 0 } ?: 0L } // Allow 0
-        // Note: MainActivity's LaunchedEffect(activityPhase) will re-push picker values to ViewModel
-        // ensuring consistency if pickers were changed before reset.
+        viewModelScope.launch {
+            _command.emit(TimerCommand.Stop)
+        }
+        _activityPhase.value = ActivityPhase.IDLE
+        _timerState.value = TimerState.RESET
+        _currentSet.value = 1
+        _remainingTimeMillis.value = _restTimeMillis.value
     }
 
     fun resetRestTime() {
-        _remainingTimeMillis.update { _restTimeMillis.value }
-    }
-
-    /**
-     * Flow that emits every 100ms when the timer should be running and has time.
-     */
-    private fun getCountdownFlow(isRunning: Boolean): Flow<Unit> {
-        return flow {
-            // Ensure that the flow only emits if the timer is running,
-            // and there's an active phase (REST) with time remaining.
-            while (isRunning &&
-                   (_activityPhase.value == ActivityPhase.REST) &&
-                   _remainingTimeMillis.value > 0) {
-                emit(Unit)
-                delay(100) // Countdown interval
-            }
+        if (_timerState.value == TimerState.PAUSED) {
+            _remainingTimeMillis.value = _restTimeMillis.value
         }
     }
-
-    // onCleared() remains the same
-    // override fun onCleared() {
-    //     super.onCleared()
-    // }
 
     internal fun setPreviewState(
         phase: ActivityPhase,
