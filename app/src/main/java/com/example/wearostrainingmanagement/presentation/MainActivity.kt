@@ -1,76 +1,157 @@
 package com.example.wearostrainingmanagement.presentation
 
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.BroadcastReceiver
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.ServiceConnection
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
+import android.os.IBinder
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Stop
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
-import android.content.Context
-import android.os.Build
-import android.os.VibrationEffect
-import android.os.Vibrator
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.wear.compose.material.Button
-import androidx.wear.compose.material.ButtonDefaults
-import androidx.wear.compose.material.CircularProgressIndicator
-import androidx.wear.compose.material.Icon
-import androidx.wear.compose.material.MaterialTheme
-import androidx.wear.compose.material.Text
+import androidx.lifecycle.lifecycleScope
+import androidx.wear.compose.material.*
+import com.example.wearostrainingmanagement.service.TimerService
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
+import kotlin.jvm.java
 
 class MainActivity : ComponentActivity() {
+
+    private val timerViewModel: TimerViewModel by viewModels()
+    private var timerService: TimerService? = null
+    private var isBound = false
+
+    private val connection = object : ServiceConnection {
+        override fun onServiceConnected(className: ComponentName, service: IBinder) {
+            val binder = service as TimerService.TimerBinder
+            timerService = binder.getService()
+            isBound = true
+
+            lifecycleScope.launch {
+                timerService?.remainingTimeMillis?.collect { time ->
+                    timerViewModel.updateRemainingTime(time)
+                }
+            }
+            lifecycleScope.launch {
+                timerService?.isTimerRunning?.collect { isRunning ->
+                    timerViewModel.updateTimerState(isRunning)
+                }
+            }
+        }
+
+        override fun onServiceDisconnected(arg0: ComponentName) {
+            isBound = false
+            timerService = null
+        }
+    }
+
+    private val timerFinishReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action == TimerService.ACTION_TIMER_FINISH) {
+                timerViewModel.handleTimerCompletion()
+            }
+        }
+    }
+
+    private val requestPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { isGranted: Boolean -> }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
+        val intent = Intent(this, TimerService::class.java)
+        bindService(intent, connection, BIND_AUTO_CREATE)
+        val filter = IntentFilter(TimerService.ACTION_TIMER_FINISH)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            registerReceiver(timerFinishReceiver, filter, RECEIVER_NOT_EXPORTED)
+        }
+
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACTIVITY_RECOGNITION) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissionLauncher.launch(Manifest.permission.ACTIVITY_RECOGNITION)
+        }
+
         setContent {
             MaterialTheme {
-                MyApp()
+                MyApp(timerViewModel) { command ->
+                    if (isBound) {
+                        when (command) {
+                            is TimerCommand.Start -> timerService?.startTimer(command.duration)
+                            is TimerCommand.Pause -> timerService?.pauseTimer()
+                            is TimerCommand.Stop -> timerService?.stopTimer()
+                        }
+                    }
+                }
             }
         }
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        if (isBound) {
+            unbindService(connection)
+            isBound = false
+        }
+        unregisterReceiver(timerFinishReceiver)
     }
 }
 
 @Composable
-fun MyApp() {
-    TimerAppScreen()
+fun MyApp(timerViewModel: TimerViewModel, onCommand: (TimerCommand) -> Unit) {
+    LaunchedEffect(Unit) {
+        timerViewModel.command.collectLatest { command ->
+            onCommand(command)
+        }
+    }
+    TimerAppScreen(timerViewModel = timerViewModel)
 }
 
+@SuppressLint("UnusedBoxWithConstraintsScope")
 @Composable
-internal fun TimerAppScreen(timerViewModel: TimerViewModel = viewModel()) {
+internal fun TimerAppScreen(timerViewModel: TimerViewModel) {
     val context = LocalContext.current
     LaunchedEffect(Unit) {
         timerViewModel.vibrationEffect.collect {
-            val vibrator = context.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
+            val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val vibratorManager = context.getSystemService(VibratorManager::class.java)
+                vibratorManager?.defaultVibrator
+            } else {
+                @Suppress("DEPRECATION")
+                context.getSystemService(Vibrator::class.java)
+            }
             val vibrationEffect = VibrationEffect.createOneShot(500, VibrationEffect.DEFAULT_AMPLITUDE)
-            vibrator.vibrate(vibrationEffect)
+            vibrator?.vibrate(vibrationEffect)
         }
     }
 
@@ -81,11 +162,7 @@ internal fun TimerAppScreen(timerViewModel: TimerViewModel = viewModel()) {
     val totalSets by timerViewModel.totalSets.collectAsStateWithLifecycle()
     val progress by timerViewModel.progress.collectAsStateWithLifecycle()
 
-    // Picker states are now managed within NumberPickerScreen.
-    // ViewModel initialization with defaults might need adjustment if not handled by NumberPickerScreen's defaults.
-    // For now, we assume NumberPickerScreen provides initial valid values before starting.
-
-    Column( // Outer Column to switch between Pager UI and Active Timer UI
+    Column(
         modifier = Modifier.fillMaxSize(),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
@@ -96,7 +173,6 @@ internal fun TimerAppScreen(timerViewModel: TimerViewModel = viewModel()) {
                     onTimerStart = { sets, restTimeSec ->
                         val restMinutes = restTimeSec / 60
                         val restSeconds = restTimeSec % 60
-
                         timerViewModel.startWorkout(
                             restMinutes = restMinutes,
                             restSeconds = restSeconds,
@@ -107,16 +183,7 @@ internal fun TimerAppScreen(timerViewModel: TimerViewModel = viewModel()) {
             }
             ActivityPhase.COMPLETED -> {
                 WorkoutCompletedScreen(
-                    onStartAgain = {
-                        val restTimeSec = timerViewModel.totalRestTime.value / 1000
-                        val restMinutes = restTimeSec / 60
-                        val restSeconds = restTimeSec % 60
-                        timerViewModel.startWorkout(
-                            restMinutes = restMinutes.toInt(),
-                            restSeconds = restSeconds.toInt(),
-                            sets = totalSets
-                        )
-                    },
+                    onStartAgain = { timerViewModel.toggleStartPause() },
                     onReturnToStart = { timerViewModel.resetTimer() }
                 )
             }
@@ -138,12 +205,11 @@ internal fun TimerAppScreen(timerViewModel: TimerViewModel = viewModel()) {
                             progress = progress,
                             modifier = Modifier.fillMaxSize(),
                             strokeWidth = 4.dp,
-                            indicatorColor = MaterialTheme.colors.primary, // Cor principal do tema (ideal para destaque)
-                            trackColor = MaterialTheme.colors.onBackground.copy(alpha = 0.2f) // Cor sutil sobre fundo preto
+                            indicatorColor = MaterialTheme.colors.primary,
+                            trackColor = MaterialTheme.colors.onBackground.copy(alpha = 0.2f)
                         )
                     }
 
-                    // Active Timer Display (remains largely the same)
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
@@ -222,10 +288,6 @@ internal fun TimerAppScreen(timerViewModel: TimerViewModel = viewModel()) {
                         }
                     }
                 }
-            }
-
-            else -> {
-                // Handle other cases if any
             }
         }
     }
