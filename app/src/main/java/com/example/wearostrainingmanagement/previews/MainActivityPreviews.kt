@@ -68,9 +68,9 @@ fun TimerAppScreenPreview_Finished_State() {
     val viewModel = TimerViewModel()
     viewModel.setPreviewState(
         phase = ActivityPhase.COMPLETED,
-        state = TimerState.PAUSED,
+        state = TimerState.RESET,
         sets = 1,
-        time = 5000L
+        time = 0L
     )
     WearOsTrainingManagementTheme {
         TimerAppScreen(timerViewModel = viewModel)

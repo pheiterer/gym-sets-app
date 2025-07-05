@@ -4,8 +4,8 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.VIBRATE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_HEALTH" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
 
     <uses-feature android:name="android.hardware.type.watch" />
@@ -30,9 +30,7 @@
 
         <activity
             android:name=".presentation.MainActivity"
-            android:exported="true"
-            android:theme="@style/MainActivityTheme.Starting"
-            android:taskAffinity="">
+            android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
 
@@ -42,7 +40,7 @@
         <service
             android:name=".service.TimerService"
             android:exported="false"
-            android:foregroundServiceType="health" />
+            android:foregroundServiceType="mediaPlayback" />
     </application>
 
 </manifest>
