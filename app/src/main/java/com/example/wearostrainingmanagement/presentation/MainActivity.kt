@@ -5,7 +5,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -24,9 +23,13 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import android.content.Context
 import android.os.Build
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import android.content.pm.PackageManager
 import android.os.VibrationEffect
 import android.os.Vibrator
 import androidx.compose.ui.platform.LocalContext
@@ -43,6 +46,7 @@ import androidx.wear.compose.material.Button
 import android.Manifest
 import androidx.activity.viewModels
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.lifecycle.Lifecycle
@@ -60,21 +64,10 @@ import androidx.wear.compose.material.Text
 
 class MainActivity : ComponentActivity() {
 
-    private val requestPermissionLauncher =
-        registerForActivityResult(ActivityResultContracts.RequestPermission()) { isGranted: Boolean -> }
-
     private lateinit var timerFinishReceiver: BroadcastReceiver
-
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            requestPermissionLauncher.launch(Manifest.permission.FOREGROUND_SERVICE)
-        }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            requestPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-        }
 
         val viewModel: TimerViewModel by viewModels()
 
@@ -87,6 +80,28 @@ class MainActivity : ComponentActivity() {
 
 
         setContent {
+            val context = LocalContext.current
+            var hasPermissions by remember {
+                mutableStateOf(
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+                    } else {
+                        true // No permission needed for older versions
+                    }
+                )
+            }
+
+            val requestPermissionLauncher = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.RequestPermission()
+            ) { isGranted: Boolean ->
+                hasPermissions = isGranted
+            }
+
+            LaunchedEffect(Unit) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    requestPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+            }
             MaterialTheme {
                 // Bind service on create and unbind on destroy
                 val lifecycleOwner = LocalLifecycleOwner.current
@@ -103,7 +118,15 @@ class MainActivity : ComponentActivity() {
                         lifecycleOwner.lifecycle.removeObserver(observer)
                     }
                 }
-                MyApp(viewModel)
+                if (hasPermissions) {
+                    MyApp(viewModel)
+                } else {
+                    PermissionsRequiredScreen {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            requestPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        }
+                    }
+                }
             }
         }
     }
@@ -217,14 +240,13 @@ internal fun TimerAppScreen(timerViewModel: TimerViewModel) {
                             style = MaterialTheme.typography.body1
                         )
                         Spacer(modifier = Modifier.height(4.dp))
-                        BoxWithConstraints(
+                        Box(
                             modifier = Modifier.weight(1f),
                             contentAlignment = Alignment.Center
                         ) {
-                            val fontSize = (maxHeight / 2).value.sp
                             Text(
                                 text = timerText,
-                                fontSize = fontSize,
+                                fontSize = 45.sp,
                                 fontWeight = FontWeight.Bold,
                                 textAlign = TextAlign.Center,
                             )
@@ -313,6 +335,33 @@ fun WorkoutCompletedScreen(
             modifier = Modifier.fillMaxWidth()
         ) {
             Text("Return to Start")
+        }
+    }
+}
+
+@Composable
+fun PermissionsRequiredScreen(onRequestPermissions: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(16.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = "Permissions Required",
+            style = MaterialTheme.typography.title2,
+            textAlign = TextAlign.Center
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = "This app requires notification permissions to function properly.",
+            style = MaterialTheme.typography.body1,
+            textAlign = TextAlign.Center
+        )
+        Spacer(modifier = Modifier.height(16.dp))
+        Button(onClick = onRequestPermissions) {
+            Text("Grant Permissions")
         }
     }
 }

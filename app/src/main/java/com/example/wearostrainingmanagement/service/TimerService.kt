@@ -69,7 +69,7 @@ class TimerService : Service() {
         _isTimerRunning.value = false
         timerJob?.cancel()
         releaseWakeLock()
-        stopForeground(false) // Keep notification
+        stopForeground(false)
     }
 
     fun stopTimer() {
