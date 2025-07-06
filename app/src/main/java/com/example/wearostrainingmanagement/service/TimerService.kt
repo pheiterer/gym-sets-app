@@ -60,7 +60,6 @@ class TimerService : Service() {
                 val intent = Intent(ACTION_TIMER_FINISH)
                 intent.setPackage(packageName)
                 sendBroadcast(intent)
-                stopSelf()
             }
         }
         startForeground(1, createNotification())
@@ -78,7 +77,7 @@ class TimerService : Service() {
         timerJob?.cancel()
         _remainingTimeMillis.value = 0
         releaseWakeLock()
-        stopForeground(true)
+        stopForeground(false)
     }
 
     private fun createNotification(): Notification {

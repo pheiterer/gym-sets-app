@@ -61,13 +61,7 @@ import androidx.wear.compose.material.Text
 class MainActivity : ComponentActivity() {
 
     private val requestPermissionLauncher =
-        registerForActivityResult(ActivityResultContracts.RequestPermission()) { isGranted: Boolean ->
-            if (isGranted) {
-                // Permission granted, proceed with service
-            } else {
-                // Handle permission denial
-            }
-        }
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { isGranted: Boolean -> }
 
     private lateinit var timerFinishReceiver: BroadcastReceiver
 
@@ -100,7 +94,7 @@ class MainActivity : ComponentActivity() {
                     val observer = LifecycleEventObserver { _, event ->
                         if (event == Lifecycle.Event.ON_START) {
                             viewModel.bindService(applicationContext)
-                        } else if (event == Lifecycle.Event.ON_STOP) {
+                        } else if (event == Lifecycle.Event.ON_DESTROY) {
                             viewModel.unbindService(applicationContext)
                         }
                     }
@@ -284,10 +278,6 @@ internal fun TimerAppScreen(timerViewModel: TimerViewModel) {
                         }
                     }
                 }
-            }
-
-            else -> {
-                // Handle other cases if any
             }
         }
     }

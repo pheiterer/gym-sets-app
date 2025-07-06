@@ -1,31 +1,27 @@
 package com.example.wearostrainingmanagement.presentation
 
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.launchIn
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.onEach
-import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.asSharedFlow
-import kotlinx.coroutines.launch
-import java.time.LocalTime
-import java.time.format.DateTimeFormatter
-import com.example.wearostrainingmanagement.service.TimerService
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
 import android.os.IBinder
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.wearostrainingmanagement.service.TimerService
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
 
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -142,9 +138,9 @@ class TimerViewModel : ViewModel() {
     }
 
     fun startWorkout(restMinutes: Int, restSeconds: Int, sets: Int) {
-        val newRestTimeMillis = ((restMinutes * 60 + restSeconds) * 1000L) + 100L
+        val newRestTimeMillis = ((restMinutes * 60 + restSeconds) * 1000L)
 
-        if (newRestTimeMillis <= 0L || sets <= 0) {
+        if (newRestTimeMillis < 0L || sets <= 0) {
             if (_restTimeMillis.value < 0L && newRestTimeMillis >= 0L) _restTimeMillis.update{ newRestTimeMillis } // Allow 0 rest
             if (_totalSets.value <= 0 && sets > 0) _totalSets.update { sets }
             return
@@ -156,18 +152,21 @@ class TimerViewModel : ViewModel() {
         _currentSet.update { 1 }
         _activityPhase.update { ActivityPhase.REST }
         _remainingTimeMillis.update { newRestTimeMillis } // Use the validated parameter
-        timerService?.startTimer(newRestTimeMillis)
+        _timerState.update { TimerState.PAUSED }
     }
 
 
     fun toggleStartPause() {
-        if (_timerState.value == TimerState.RUNNING) {
-            timerService?.pauseTimer()
-        } else {
-            if (_remainingTimeMillis.value > 0) {
+        when (_timerState.value) {
+            TimerState.RUNNING -> {
+                timerService?.pauseTimer()
+            }
+            TimerState.PAUSED -> {
                 timerService?.startTimer(_remainingTimeMillis.value)
-            } else {
-                 startWorkout(
+            }
+            TimerState.RESET -> {
+                // This should now be the entry point for starting a new workout
+                startWorkout(
                     restMinutes = _restTimeMillis.value.toInt() / 1000 / 60,
                     restSeconds = (_restTimeMillis.value.toInt() / 1000) % 60,
                     sets = _totalSets.value
