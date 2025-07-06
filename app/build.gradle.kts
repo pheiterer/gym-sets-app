@@ -62,6 +62,7 @@ dependencies {
     implementation (libs.androidx.material.icons.extended)
     implementation(libs.androidx.wear.tooling.preview)
     implementation(libs.core.splashscreen) // ✅ REQUIRED
+    implementation(libs.androidx.fragment)
     androidTestImplementation(platform(libs.compose.bom))
     androidTestImplementation(libs.ui.test.junit4)
     debugImplementation(libs.ui.tooling)
