@@ -2,7 +2,7 @@ name: Build and Test
 
 on:
   pull_request:
-    branches: [ 18-create-pipeline, master ]
+    branches: [ master ]
 
 jobs:
   build:
@@ -30,5 +30,6 @@ jobs:
     - name: Run Android instrumented tests
       uses: reactivecircus/android-emulator-runner@v2
       with:
-        api-level: 29
+        api-level: 30
+        target: google_apis
         script: ./gradlew connectedCheck
