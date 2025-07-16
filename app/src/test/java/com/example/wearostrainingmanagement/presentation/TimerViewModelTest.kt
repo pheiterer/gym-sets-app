@@ -1,0 +1,137 @@
+package com.example.wearostrainingmanagement.presentation
+
+import io.mockk.junit4.MockKRule
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+
+@ExperimentalCoroutinesApi
+class TimerViewModelTest {
+
+    @get:Rule
+    val mockkRule = MockKRule(this)
+
+    private lateinit var viewModel: TimerViewModel
+
+    private val testDispatcher = StandardTestDispatcher()
+
+    @Before
+    fun setUp() {
+        Dispatchers.setMain(testDispatcher)
+        viewModel = TimerViewModel()
+    }
+
+    @After
+    fun tearDown() {
+        Dispatchers.resetMain()
+    }
+
+    @Test
+    fun `initial state is correct`() = runTest {
+        assertEquals(TimerState.RESET, viewModel.timerState.value)
+        assertEquals(ActivityPhase.IDLE, viewModel.activityPhase.value)
+        assertEquals(1, viewModel.currentSet.value)
+        assertEquals(1, viewModel.totalSets.value)
+        assertEquals("00:00", viewModel.timerText.value)
+    }
+
+    @Test
+    fun `startWorkout updates state correctly`() = runTest {
+        viewModel.startWorkout(1, 30, 5)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(ActivityPhase.REST, viewModel.activityPhase.value)
+        assertEquals(TimerState.PAUSED, viewModel.timerState.value)
+        assertEquals(5, viewModel.totalSets.value)
+        assertEquals(1, viewModel.currentSet.value)
+        assertEquals(90000L, viewModel.totalRestTime.value)
+        assertEquals("01:30", viewModel.timerText.value)
+    }
+
+    @Test
+    fun `startWorkout with invalid values does not update`() = runTest {
+        viewModel.startWorkout(-1, -30, -5)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(ActivityPhase.IDLE, viewModel.activityPhase.value)
+        assertEquals(TimerState.RESET, viewModel.timerState.value)
+    }
+
+    @Test
+    fun `resetTimer resets the state`() = runTest {
+        viewModel.startWorkout(1, 0, 3)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        viewModel.resetTimer()
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(ActivityPhase.IDLE, viewModel.activityPhase.value)
+        assertEquals(TimerState.RESET, viewModel.timerState.value)
+        assertEquals(1, viewModel.currentSet.value)
+        assertEquals("01:00", viewModel.timerText.value)
+    }
+
+    @Test
+    fun `handleTimerCompletion moves to next set`() = runTest {
+        viewModel.startWorkout(0, 10, 3)
+        testDispatcher.scheduler.advanceUntilIdle()
+        viewModel.setPreviewState(ActivityPhase.REST, TimerState.RUNNING, 1, 0L)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        viewModel.handleTimerCompletion()
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(ActivityPhase.REST, viewModel.activityPhase.value)
+        assertEquals(TimerState.PAUSED, viewModel.timerState.value)
+        assertEquals(2, viewModel.currentSet.value)
+    }
+
+    @Test
+    fun `handleTimerCompletion finishes workout`() = runTest {
+        viewModel.startWorkout(0, 10, 1)
+        testDispatcher.scheduler.advanceUntilIdle()
+        viewModel.setPreviewState(ActivityPhase.REST, TimerState.RUNNING, 1, 0L)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        viewModel.handleTimerCompletion()
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(ActivityPhase.COMPLETED, viewModel.activityPhase.value)
+        assertEquals(TimerState.RESET, viewModel.timerState.value)
+    }
+
+    @Test
+    fun `toggleStartPause transitions through states`() = runTest {
+        viewModel.toggleStartPause()
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertEquals(TimerState.PAUSED, viewModel.timerState.value)
+        assertEquals(ActivityPhase.REST, viewModel.activityPhase.value)
+
+        viewModel.setPreviewState(ActivityPhase.REST, TimerState.RUNNING, 1, 5000L)
+        testDispatcher.scheduler.advanceUntilIdle()
+        viewModel.toggleStartPause()
+        testDispatcher.scheduler.advanceUntilIdle()
+    }
+
+    @Test
+    fun `resetRestTime updates remaining time`() = runTest {
+        viewModel.startWorkout(1, 0, 3)
+        testDispatcher.scheduler.advanceUntilIdle()
+        viewModel.setPreviewState(ActivityPhase.REST, TimerState.PAUSED, 1, 30000L)
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertEquals("00:30", viewModel.timerText.value)
+
+        viewModel.resetRestTime()
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals("01:00", viewModel.timerText.value)
+    }
+}

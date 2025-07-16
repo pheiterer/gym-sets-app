@@ -118,7 +118,7 @@ class TimerViewModel : ViewModel() {
     val progress = _remainingTimeMillis.map {
         if (_restTimeMillis.value == 0L) 0f
         else (1f - (it.toFloat() / _restTimeMillis.value))
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0f)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, 0f)
 
     private val formatter = DateTimeFormatter.ofPattern("mm:ss")
     val timerText = _remainingTimeMillis
@@ -128,7 +128,7 @@ class TimerViewModel : ViewModel() {
         }
         .stateIn(
             viewModelScope,
-            SharingStarted.WhileSubscribed(5000),
+            SharingStarted.Eagerly,
             "00:00"
         )
 

@@ -22,6 +22,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -122,9 +123,12 @@ fun PickerPage(
         Spacer(modifier = Modifier.height(8.dp))
         Picker(
             state = pickerState,
-            modifier = Modifier.size(100.dp, 100.dp),
+            modifier = Modifier
+                .size(100.dp, 100.dp)
+                .testTag("$label picker"),
             separation = 2.dp,
-            gradientRatio = 0.3f
+            gradientRatio = 0.3f,
+            contentDescription = "$label picker"
         ) { optionIndex ->
             Text(
                 text = "${options[optionIndex]}$valueSuffix",
