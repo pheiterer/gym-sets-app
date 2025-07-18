@@ -9,31 +9,39 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-    - uses: actions/checkout@v3
+      - name: Checkout code
+        uses: actions/checkout@v3
 
-    - name: set up JDK 17
-      uses: actions/setup-java@v3
-      with:
-        java-version: '17'
-        distribution: 'temurin'
-        cache: gradle
+      - name: Set up JDK 17
+        uses: actions/setup-java@v3
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          cache: gradle
 
-    - name: Grant execute permission for gradlew
-      run: chmod +x gradlew
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
 
-    - name: Build with Gradle
-      run: ./gradlew build
+      - name: Build with Gradle
+        run: ./gradlew build
 
-    - name: Run tests
-      run: ./gradlew test
+      - name: Run unit tests
+        run: ./gradlew test
 
-    - name: Run Android instrumented tests
-      uses: reactivecircus/android-emulator-runner@v2
-      with:
-        api-level: 30
-        target: google_apis
-        wear-os: true
-        emulator-options: "-no-window -no-snapshot -no-audio -no-boot-anim"
-        emulator-boot-timeout: 1000
-        disable-animations: true
-        script: ./gradlew connectedCheck
+      - name: Run Android instrumented tests
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: google_apis_playstore
+          wear-os: true
+          emulator-options: "-no-window -no-snapshot -no-audio -no-boot-anim -gpu off"
+          emulator-boot-timeout: 1000
+          disable-animations: true
+          script: ./gradlew connectedCheck
+
+      - name: Upload Android test results (if failed)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-test-results
+          path: app/build/reports/androidTests/connected
