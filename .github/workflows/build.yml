@@ -32,4 +32,5 @@ jobs:
       with:
         api-level: 30
         target: google_apis
+        wear-os: true
         script: ./gradlew connectedCheck
