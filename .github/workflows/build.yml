@@ -34,7 +34,6 @@ jobs:
         target: google_apis
         wear-os: true
         emulator-options: "-no-window -no-snapshot -no-audio -no-boot-anim"
-        emulator-build: "8898805"
         emulator-boot-timeout: 1000
         disable-animations: true
         script: ./gradlew connectedCheck
