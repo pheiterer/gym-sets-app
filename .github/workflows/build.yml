@@ -37,7 +37,7 @@ jobs:
           emulator-options: "-no-window -no-snapshot -no-audio -no-boot-anim -gpu swiftshader_indirect"
           emulator-boot-timeout: 1200
           disable-animations: true
-          script: ./gradlew connectedCheck
+          script: "sleep 30 && ./gradlew connectedCheck"
 
       - name: Upload Android test results (if failed)
         if: failure()
