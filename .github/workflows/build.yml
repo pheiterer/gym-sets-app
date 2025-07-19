@@ -48,6 +48,7 @@ jobs:
           # API level do emulador. Use um nível compatível com seu app.
           api-level: 33
           # Arquitetura do emulador
+          target: google_apis
           arch: x86_64
           # Comando que será executado dentro do emulador
           script: ./gradlew connectedDebugAndroidTest
