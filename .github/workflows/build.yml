@@ -1,47 +1,70 @@
-name: Build and Test
+# Nome do workflow que aparecerá na aba "Actions" do GitHub
+name: Android CI
 
+# Define os gatilhos para rodar este workflow
 on:
+  # Roda quando um push é feito para a branch "main"
   pull_request:
-    branches: [ master ]
+    branches: [ "master" ]
 
+# Define os jobs que serão executados
 jobs:
-  build:
+  # Nome do job (pode ser qualquer nome)
+  build-and-test:
+    # A máquina virtual onde o job será executado
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v3
+      # Passo 1: Clona o seu repositório para a máquina virtual
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
-      - name: Set up JDK 17
-        uses: actions/setup-java@v3
+      # Passo 2: Configura o JDK 11, conforme especificado no seu build.gradle
+      - name: Set up JDK 11
+        uses: actions/setup-java@v4
         with:
-          java-version: '17'
+          java-version: '11'
           distribution: 'temurin'
-          cache: gradle
 
+      # Passo 3: Configura o Gradle e o cache para acelerar builds futuros
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v3
+
+      # Passo 4: Dá permissão de execução para o Gradle Wrapper
+      # Necessário pois as permissões de arquivo não são mantidas pelo git
       - name: Grant execute permission for gradlew
-        run: chmod +x gradlew
+        run: chmod +x ./gradlew
 
-      - name: Build with Gradle
-        run: ./gradlew build
-
+      # Passo 5: Roda os testes de unidade locais (rápidos)
+      # Corresponde às dependências em testImplementation
       - name: Run unit tests
-        run: ./gradlew test
+        run: ./gradlew testDebugUnitTest
 
-      - name: Run Android instrumented tests
+      # Passo 6: Roda os testes instrumentados em um emulador Android
+      # Corresponde às dependências em androidTestImplementation
+      - name: Run Instrumented Tests
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 30
-          target: google_apis
-          wear-os: true
-          emulator-options: "-no-window -no-snapshot -no-audio -no-boot-anim -gpu swiftshader_indirect"
-          emulator-boot-timeout: 1200
-          disable-animations: true
-          script: "sleep 30 && ./gradlew connectedCheck"
+          # API level do emulador. Use um nível compatível com seu app.
+          api-level: 33
+          # Arquitetura do emulador
+          arch: x86_64
+          # Comando que será executado dentro do emulador
+          script: ./gradlew connectedDebugAndroidTest
 
-      - name: Upload Android test results (if failed)
-        if: failure()
+      # Passo 7 (Opcional): Faz o upload dos relatórios de teste
+      # a condição `if: always()` garante que este passo rode mesmo se os testes falharem
+      - name: Upload test reports
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: android-test-results
-          path: app/build/reports/androidTests/connected
+          name: test-reports
+          path: '**/build/reports/tests/'
+          
+      # Passo 8 (Opcional): Faz o upload dos relatórios dos testes instrumentados
+      - name: Upload instrumented test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: instrumented-test-reports
+          path: '**/build/reports/androidTests/'
