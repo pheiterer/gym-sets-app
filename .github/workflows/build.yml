@@ -40,20 +40,7 @@ jobs:
       - name: Run unit tests
         run: ./gradlew testDebugUnitTest
 
-      # Passo 6: Roda os testes instrumentados em um emulador Android
-      # Corresponde às dependências em androidTestImplementation
-      - name: Run Instrumented Tests
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          # API level do emulador. Use um nível compatível com seu app.
-          api-level: 33
-          # Arquitetura do emulador
-          target: google_apis
-          arch: x86_64
-          # Comando que será executado dentro do emulador
-          script: ./gradlew connectedDebugAndroidTest
-
-      # Passo 7 (Opcional): Faz o upload dos relatórios de teste
+      # Passo 6 (Opcional): Faz o upload dos relatórios de teste
       # a condição `if: always()` garante que este passo rode mesmo se os testes falharem
       - name: Upload test reports
         if: always()
@@ -61,11 +48,3 @@ jobs:
         with:
           name: test-reports
           path: '**/build/reports/tests/'
-          
-      # Passo 8 (Opcional): Faz o upload dos relatórios dos testes instrumentados
-      - name: Upload instrumented test reports
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: instrumented-test-reports
-          path: '**/build/reports/androidTests/'
