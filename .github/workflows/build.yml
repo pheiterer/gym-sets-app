@@ -32,10 +32,10 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 30
-          target: google_apis_playstore
+          target: google_apis
           wear-os: true
-          emulator-options: "-no-window -no-snapshot -no-audio -no-boot-anim -gpu off"
-          emulator-boot-timeout: 1000
+          emulator-options: "-no-window -no-snapshot -no-audio -no-boot-anim -gpu swiftshader_indirect"
+          emulator-boot-timeout: 1200
           disable-animations: true
           script: ./gradlew connectedCheck
 
