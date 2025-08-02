@@ -89,3 +89,13 @@ dependencies {
     androidTestImplementation(libs.androidx.test.rules)
     androidTestImplementation(libs.androidx.test.ext.junit)
 }
+
+tasks.register<Copy>("installGitHooks") {
+    from("../tools/git-hooks/pre-commit")
+    into("../.git/hooks")
+    fileMode = 0b111101101 // 755
+}
+
+tasks.named("preBuild") {
+    dependsOn("installGitHooks")
+}
