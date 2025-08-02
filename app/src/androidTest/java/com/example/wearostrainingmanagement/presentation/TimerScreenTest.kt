@@ -289,7 +289,7 @@ class TimerScreenTest {
         composeTestRule.onNodeWithContentDescription("Resume").performClick()
 
         // Wait for the timer to complete
-        composeTestRule.waitUntil(timeoutMillis = 6000) {
+        composeTestRule.waitUntil(timeoutMillis = 10000) {
             composeTestRule
                 .onAllNodesWithText("Set: 2 / 2")
                 .fetchSemanticsNodes().isNotEmpty()

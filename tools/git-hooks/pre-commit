@@ -1,0 +1,8 @@
+#!/bin/sh
+set -e
+echo '✅ Running pre-commit...'
+
+./gradlew :app:testDebugUnitTest
+./gradlew :app:connectedAndroidTest
+
+echo '✅ Testes passaram. Commit liberado.'
