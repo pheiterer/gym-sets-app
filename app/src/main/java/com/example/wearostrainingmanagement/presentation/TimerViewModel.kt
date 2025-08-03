@@ -1,5 +1,6 @@
 package com.example.wearostrainingmanagement.presentation
 
+import android.annotation.SuppressLint
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -27,6 +28,7 @@ import java.time.format.DateTimeFormatter
 @OptIn(ExperimentalCoroutinesApi::class)
 class TimerViewModel : ViewModel() {
 
+    @SuppressLint("StaticFieldLeak") // Service is properly bound/unbound in lifecycle
     private var timerService: TimerService? = null
     private val _isServiceBound = MutableStateFlow(false)
 
@@ -132,11 +134,6 @@ class TimerViewModel : ViewModel() {
             "00:00"
         )
 
-    init {
-        // Timer logic is now managed by the service.
-        // The broadcast receiver in MainActivity will call handleTimerCompletion.
-    }
-
     fun startWorkout(restMinutes: Int, restSeconds: Int, sets: Int) {
         val newRestTimeMillis = ((restMinutes * 60 + restSeconds) * 1000L)
 
@@ -211,14 +208,10 @@ class TimerViewModel : ViewModel() {
     }
 
     override fun onCleared() {
-        // The service is unbound in MainActivity's onDestroy
         super.onCleared()
+        // Clean up service connections and coroutines
+        timerService?.stopTimer()
     }
-
-    // onCleared() remains the same
-    // override fun onCleared() {
-    //     super.onCleared()
-    // }
 
     internal fun setPreviewState(
         phase: ActivityPhase,
