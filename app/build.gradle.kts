@@ -5,7 +5,7 @@ plugins {
 
 android {
     namespace = "com.example.wearostrainingmanagement"
-    compileSdk = 34
+    compileSdk = 35
 
     defaultConfig {
         applicationId = "com.example.wearostrainingmanagement"
@@ -64,13 +64,12 @@ dependencies {
     implementation(libs.compose.material)
     implementation(libs.compose.foundation)
     implementation(libs.activity.compose)
-    implementation(libs.androidx.lifecycle.viewmodel.compose) // Use the new lifecycle library for Compose
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.lifecycle.runtime.compose.v260)
-    implementation (libs.androidx.material.icons.extended)
+    implementation(libs.androidx.material.icons.extended)
     implementation(libs.androidx.wear.tooling.preview)
-    implementation(libs.core.splashscreen) // ✅ REQUIRED
-    implementation(libs.androidx.fragment)
-    implementation(libs.androidx.room.external.antlr)
+    implementation(libs.core.splashscreen)
+    
     androidTestImplementation(platform(libs.compose.bom))
     androidTestImplementation(libs.ui.test.junit4)
     debugImplementation(libs.ui.tooling)

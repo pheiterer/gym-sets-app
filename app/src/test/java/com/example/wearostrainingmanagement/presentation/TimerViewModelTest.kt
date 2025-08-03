@@ -1,6 +1,5 @@
 package com.example.wearostrainingmanagement.presentation
 
-import io.mockk.junit4.MockKRule
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -10,14 +9,10 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
-import org.junit.Rule
 import org.junit.Test
 
 @ExperimentalCoroutinesApi
 class TimerViewModelTest {
-
-    @get:Rule
-    val mockkRule = MockKRule(this)
 
     private lateinit var viewModel: TimerViewModel
 
