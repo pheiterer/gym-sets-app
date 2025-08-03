@@ -17,6 +17,9 @@ import org.junit.Test
 class TimerScreenTest {
 
     @get:Rule
+    val permissionRule = TestPermissionRule.grant()
+
+    @get:Rule
     val composeTestRule = createAndroidComposeRule<MainActivity>()
 
     @Test

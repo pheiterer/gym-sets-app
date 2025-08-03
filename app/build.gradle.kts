@@ -52,6 +52,10 @@ android {
         unitTests {
             isIncludeAndroidResources = true
         }
+        
+        // Auto-grant permissions for instrumented tests
+        execution = "ANDROIDX_TEST_ORCHESTRATOR"
+        animationsDisabled = true
     }
 }
 
@@ -87,6 +91,9 @@ dependencies {
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.rules)
     androidTestImplementation(libs.androidx.test.ext.junit)
+    
+    // Test orchestrator for better test isolation
+    androidTestUtil("androidx.test:orchestrator:1.4.2")
 }
 
 tasks.register<Copy>("installGitHooks") {
