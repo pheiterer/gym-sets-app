@@ -187,6 +187,29 @@ class TimerViewModel : ViewModel() {
         _remainingTimeMillis.update { _restTimeMillis.value }
     }
 
+    fun skipSet() {
+        when (_activityPhase.value) {
+            ActivityPhase.REST -> {
+                // Stop the current timer if running
+                timerService?.stopTimer()
+                
+                if (_currentSet.value < _totalSets.value) {
+                    // Move to next set
+                    _currentSet.update { it + 1 }
+                    _timerState.update { TimerState.PAUSED }
+                    _remainingTimeMillis.update { _restTimeMillis.value }
+                } else {
+                    // All sets completed
+                    _activityPhase.update { ActivityPhase.COMPLETED }
+                    _timerState.update { TimerState.RESET }
+                }
+            }
+            else -> {
+                // Do nothing for other phases
+            }
+        }
+    }
+
     override fun onCleared() {
         // The service is unbound in MainActivity's onDestroy
         super.onCleared()

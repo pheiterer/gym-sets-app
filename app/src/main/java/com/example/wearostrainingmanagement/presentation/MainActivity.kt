@@ -18,6 +18,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.runtime.Composable
@@ -35,6 +36,7 @@ import android.os.Vibrator
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -61,6 +63,7 @@ import androidx.wear.compose.material.CircularProgressIndicator
 import androidx.wear.compose.material.Icon
 import androidx.wear.compose.material.MaterialTheme
 import androidx.wear.compose.material.Text
+import com.example.wearostrainingmanagement.R
 
 class MainActivity : ComponentActivity() {
 
@@ -231,7 +234,7 @@ internal fun TimerAppScreen(timerViewModel: TimerViewModel) {
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(
-                            text = "Rest",
+                            text = stringResource(R.string.rest),
                             style = MaterialTheme.typography.title3,
                             color = MaterialTheme.colors.secondary
                         )
@@ -257,15 +260,33 @@ internal fun TimerAppScreen(timerViewModel: TimerViewModel) {
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             if (timerState == TimerState.PAUSED) {
-                                Button(
-                                    onClick = { timerViewModel.resetRestTime() },
-                                    modifier = Modifier.size(ButtonDefaults.ExtraSmallButtonSize),
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.Center,
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Refresh,
-                                        contentDescription = "Reset Rest Time",
-                                        modifier = Modifier.size(ButtonDefaults.SmallIconSize)
-                                    )
+                                    Button(
+                                        onClick = { timerViewModel.resetRestTime() },
+                                        modifier = Modifier.size(ButtonDefaults.ExtraSmallButtonSize),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Refresh,
+                                            contentDescription = stringResource(R.string.reset_rest_time),
+                                            modifier = Modifier.size(ButtonDefaults.SmallIconSize)
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Button(
+                                        onClick = { timerViewModel.skipSet() },
+                                        modifier = Modifier.size(ButtonDefaults.ExtraSmallButtonSize),
+                                        colors = ButtonDefaults.buttonColors(backgroundColor = MaterialTheme.colors.secondary)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.SkipNext,
+                                            contentDescription = stringResource(R.string.skip_set),
+                                            modifier = Modifier.size(ButtonDefaults.SmallIconSize)
+                                        )
+                                    }
                                 }
                                 Spacer(modifier = Modifier.height(4.dp))
                             }
@@ -280,7 +301,7 @@ internal fun TimerAppScreen(timerViewModel: TimerViewModel) {
                                 ) {
                                     Icon(
                                         imageVector = if (timerState == TimerState.RUNNING) Icons.Default.Pause else Icons.Default.PlayArrow,
-                                        contentDescription = if (timerState == TimerState.RUNNING) "Pause" else "Resume",
+                                        contentDescription = if (timerState == TimerState.RUNNING) stringResource(R.string.pause_timer) else stringResource(R.string.resume_timer),
                                         modifier = Modifier.size(ButtonDefaults.DefaultIconSize)
                                     )
                                 }
@@ -292,7 +313,7 @@ internal fun TimerAppScreen(timerViewModel: TimerViewModel) {
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.Stop,
-                                        contentDescription = "Stop Workout",
+                                        contentDescription = stringResource(R.string.stop_workout),
                                         modifier = Modifier.size(ButtonDefaults.DefaultIconSize)
                                     )
                                 }
@@ -318,7 +339,7 @@ fun WorkoutCompletedScreen(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
-            text = "Workout Complete!",
+            text = stringResource(R.string.workout_complete),
             style = MaterialTheme.typography.title2,
             textAlign = TextAlign.Center
         )
@@ -327,14 +348,14 @@ fun WorkoutCompletedScreen(
             onClick = onStartAgain,
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text("Start Again")
+            Text(stringResource(R.string.start_again))
         }
         Spacer(modifier = Modifier.height(8.dp))
         Button(
             onClick = onReturnToStart,
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text("Return to Start")
+            Text(stringResource(R.string.return_to_start))
         }
     }
 }
@@ -349,19 +370,19 @@ fun PermissionsRequiredScreen(onRequestPermissions: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
-            text = "Permissions Required",
+            text = stringResource(R.string.permissions_required),
             style = MaterialTheme.typography.title2,
             textAlign = TextAlign.Center
         )
         Spacer(modifier = Modifier.height(8.dp))
         Text(
-            text = "This app requires notification permissions to function properly.",
+            text = stringResource(R.string.permissions_required_message),
             style = MaterialTheme.typography.body1,
             textAlign = TextAlign.Center
         )
         Spacer(modifier = Modifier.height(16.dp))
         Button(onClick = onRequestPermissions) {
-            Text("Grant Permissions")
+            Text(stringResource(R.string.grant_permissions))
         }
     }
 }
