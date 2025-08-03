@@ -134,4 +134,45 @@ class TimerViewModelTest {
 
         assertEquals("01:00", viewModel.timerText.value)
     }
+
+    @Test
+    fun `skipSet advances to next set when sets remaining`() = runTest {
+        viewModel.startWorkout(1, 0, 3)
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertEquals(1, viewModel.currentSet.value)
+        assertEquals(ActivityPhase.REST, viewModel.activityPhase.value)
+
+        viewModel.skipSet()
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(2, viewModel.currentSet.value)
+        assertEquals(ActivityPhase.REST, viewModel.activityPhase.value)
+        assertEquals(TimerState.PAUSED, viewModel.timerState.value)
+    }
+
+    @Test
+    fun `skipSet completes workout when on last set`() = runTest {
+        viewModel.startWorkout(1, 0, 2)
+        testDispatcher.scheduler.advanceUntilIdle()
+        viewModel.setPreviewState(ActivityPhase.REST, TimerState.PAUSED, 2, 30000L)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        viewModel.skipSet()
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(ActivityPhase.COMPLETED, viewModel.activityPhase.value)
+        assertEquals(TimerState.RESET, viewModel.timerState.value)
+    }
+
+    @Test
+    fun `skipSet does nothing when not in rest phase`() = runTest {
+        assertEquals(ActivityPhase.IDLE, viewModel.activityPhase.value)
+        val initialSet = viewModel.currentSet.value
+
+        viewModel.skipSet()
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(ActivityPhase.IDLE, viewModel.activityPhase.value)
+        assertEquals(initialSet, viewModel.currentSet.value)
+    }
 }

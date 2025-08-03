@@ -18,6 +18,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.runtime.Composable
@@ -257,15 +258,33 @@ internal fun TimerAppScreen(timerViewModel: TimerViewModel) {
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             if (timerState == TimerState.PAUSED) {
-                                Button(
-                                    onClick = { timerViewModel.resetRestTime() },
-                                    modifier = Modifier.size(ButtonDefaults.ExtraSmallButtonSize),
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.Center,
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Refresh,
-                                        contentDescription = "Reset Rest Time",
-                                        modifier = Modifier.size(ButtonDefaults.SmallIconSize)
-                                    )
+                                    Button(
+                                        onClick = { timerViewModel.resetRestTime() },
+                                        modifier = Modifier.size(ButtonDefaults.ExtraSmallButtonSize),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Refresh,
+                                            contentDescription = "Reset Rest Time",
+                                            modifier = Modifier.size(ButtonDefaults.SmallIconSize)
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Button(
+                                        onClick = { timerViewModel.skipSet() },
+                                        modifier = Modifier.size(ButtonDefaults.ExtraSmallButtonSize),
+                                        colors = ButtonDefaults.buttonColors(backgroundColor = MaterialTheme.colors.secondary)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.SkipNext,
+                                            contentDescription = "Skip Set",
+                                            modifier = Modifier.size(ButtonDefaults.SmallIconSize)
+                                        )
+                                    }
                                 }
                                 Spacer(modifier = Modifier.height(4.dp))
                             }

@@ -298,4 +298,43 @@ class TimerScreenTest {
         // Verify that the set counter has incremented
         composeTestRule.onNodeWithText("Set: 2 / 2").assertIsDisplayed()
     }
+
+    @Test
+    fun testSkipSetButton() {
+        composeTestRule.waitForIdle()
+        // Set sets to 3
+        composeTestRule.waitForIdle()
+
+        // Swipe to the "Rest Time" page
+        composeTestRule.onRoot().performTouchInput { swipeLeft() }
+        composeTestRule.waitForIdle()
+
+        // Start the timer (this will be in paused state initially)
+        composeTestRule.onNodeWithContentDescription("Start Timer").performClick()
+        composeTestRule.waitForIdle()
+
+        // Verify we're in the first set
+        composeTestRule.onNodeWithText("Set: 1 / 3").assertIsDisplayed()
+
+        // Click the Skip Set button
+        composeTestRule.onNodeWithContentDescription("Skip Set").performClick()
+        composeTestRule.waitForIdle()
+
+        // Verify we moved to the second set
+        composeTestRule.onNodeWithText("Set: 2 / 3").assertIsDisplayed()
+
+        // Skip to the third set
+        composeTestRule.onNodeWithContentDescription("Skip Set").performClick()
+        composeTestRule.waitForIdle()
+
+        // Verify we moved to the third set
+        composeTestRule.onNodeWithText("Set: 3 / 3").assertIsDisplayed()
+
+        // Skip the last set - should complete the workout
+        composeTestRule.onNodeWithContentDescription("Skip Set").performClick()
+        composeTestRule.waitForIdle()
+
+        // Verify workout is completed
+        composeTestRule.onNodeWithText("Workout Complete!").assertIsDisplayed()
+    }
 }
