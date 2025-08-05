@@ -10,7 +10,7 @@ android {
     defaultConfig {
         applicationId = "com.example.wearostrainingmanagement"
         minSdk = 30
-        targetSdk = 34
+        targetSdk = 36
         versionCode = 1
         versionName = "1.0"
         vectorDrawables {
@@ -73,6 +73,7 @@ dependencies {
     implementation(libs.androidx.material.icons.extended)
     implementation(libs.androidx.wear.tooling.preview)
     implementation(libs.core.splashscreen)
+    implementation(libs.androidx.wear)
     
     androidTestImplementation(platform(libs.compose.bom))
     androidTestImplementation(libs.ui.test.junit4)

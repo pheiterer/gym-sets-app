@@ -50,7 +50,7 @@ import androidx.activity.viewModels
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import android.content.BroadcastReceiver
@@ -63,16 +63,46 @@ import androidx.wear.compose.material.CircularProgressIndicator
 import androidx.wear.compose.material.Icon
 import androidx.wear.compose.material.MaterialTheme
 import androidx.wear.compose.material.Text
+import androidx.wear.compose.material.TimeText
 import com.example.wearostrainingmanagement.R
+import androidx.wear.ambient.AmbientLifecycleObserver
+import androidx.compose.ui.graphics.Color
+
 
 class MainActivity : ComponentActivity() {
 
     private lateinit var timerFinishReceiver: BroadcastReceiver
+    private var isAmbient by mutableStateOf(false)
+    private var ambientDetails: AmbientLifecycleObserver.AmbientDetails? by mutableStateOf(null)
+    
+    private val ambientCallback = object : AmbientLifecycleObserver.AmbientLifecycleCallback {
+        override fun onEnterAmbient(details: AmbientLifecycleObserver.AmbientDetails) {
+            isAmbient = true
+            ambientDetails = details
+        }
+
+        override fun onExitAmbient() {
+            isAmbient = false
+            ambientDetails = null
+        }
+
+        override fun onUpdateAmbient() {
+            // Called periodically (typically once per minute) in ambient mode
+            // Can be used for essential updates
+        }
+    }
+
+    private lateinit var ambientObserver: AmbientLifecycleObserver
+
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
 
         val viewModel: TimerViewModel by viewModels()
+
+        // Initialize ambient observer
+        ambientObserver = AmbientLifecycleObserver(this, ambientCallback)
+        lifecycle.addObserver(ambientObserver)
 
         timerFinishReceiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context?, intent: Intent?) {
@@ -80,7 +110,6 @@ class MainActivity : ComponentActivity() {
             }
         }
         ContextCompat.registerReceiver(this, timerFinishReceiver, IntentFilter(TimerService.ACTION_TIMER_FINISH), ContextCompat.RECEIVER_NOT_EXPORTED)
-
 
         setContent {
             val context = LocalContext.current
@@ -122,7 +151,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 if (hasPermissions) {
-                    MyApp(viewModel)
+                    MyApp(viewModel, isAmbient)
                 } else {
                     PermissionsRequiredScreen {
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -136,17 +165,24 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
+        lifecycle.removeObserver(ambientObserver)
         unregisterReceiver(timerFinishReceiver)
     }
 }
 
 @Composable
-fun MyApp(timerViewModel: TimerViewModel = viewModel()) {
-    TimerAppScreen(timerViewModel)
+fun MyApp(
+    timerViewModel: TimerViewModel = viewModel(), 
+    isAmbient: Boolean
+) {
+    TimerAppScreen(timerViewModel, isAmbient)
 }
 
 @Composable
-internal fun TimerAppScreen(timerViewModel: TimerViewModel) {
+internal fun TimerAppScreen(
+    timerViewModel: TimerViewModel, 
+    isAmbient: Boolean
+) {
     val context = LocalContext.current
     LaunchedEffect(timerViewModel) {
         timerViewModel.vibrationEffect.collect {
@@ -163,6 +199,84 @@ internal fun TimerAppScreen(timerViewModel: TimerViewModel) {
     val totalSets by timerViewModel.totalSets.collectAsStateWithLifecycle()
     val progress by timerViewModel.progress.collectAsStateWithLifecycle()
 
+    // In ambient mode, only show essential content for timer activities
+    if (isAmbient && activityPhase == ActivityPhase.REST) {
+        AmbientTimerDisplay(
+            timerText = timerText,
+            currentSet = currentSet,
+            totalSets = totalSets
+        )
+    } else {
+        // Normal interactive UI
+        InteractiveTimerAppScreen(
+            timerViewModel = timerViewModel,
+            timerState = timerState,
+            timerText = timerText,
+            activityPhase = activityPhase,
+            currentSet = currentSet,
+            totalSets = totalSets,
+            progress = progress
+        )
+    }
+}
+
+@Composable
+private fun AmbientTimerDisplay(
+    timerText: String,
+    currentSet: Int,
+    totalSets: Int
+) {
+    // Keep the screen mostly black (85%+) for battery conservation
+    Box(
+        modifier = Modifier.fillMaxSize()
+    ) {
+        // Always show time in ambient mode - small at the top
+        TimeText(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = 16.dp)
+        )
+        
+        // Center content - timer and sets
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            // Timer text - large and prominent
+            Text(
+                text = timerText,
+                fontSize = 48.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color.White,
+                textAlign = TextAlign.Center,
+            )
+            
+            Spacer(modifier = Modifier.height(16.dp))
+            
+            // Set information
+            Text(
+                text = "$currentSet / $totalSets",
+                fontSize = 20.sp,
+                color = Color.White,
+                textAlign = TextAlign.Center
+            )
+        }
+    }
+}
+
+@Composable
+private fun InteractiveTimerAppScreen(
+    timerViewModel: TimerViewModel,
+    timerState: TimerState,
+    timerText: String,
+    activityPhase: ActivityPhase,
+    currentSet: Int,
+    totalSets: Int,
+    progress: Float
+) {
     // Picker states are now managed within NumberPickerScreen.
     // ViewModel initialization with defaults might need adjustment if not handled by NumberPickerScreen's defaults.
     // For now, we assume NumberPickerScreen provides initial valid values before starting.
