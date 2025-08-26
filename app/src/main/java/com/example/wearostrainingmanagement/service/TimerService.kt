@@ -3,6 +3,7 @@ package com.example.wearostrainingmanagement.service
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
 import android.os.Binder
@@ -11,6 +12,7 @@ import android.os.IBinder
 import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import com.example.wearostrainingmanagement.R
+import com.example.wearostrainingmanagement.presentation.MainActivity
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 import java.time.LocalTime
@@ -85,11 +87,24 @@ class TimerService : Service() {
         val formatter = DateTimeFormatter.ofPattern("mm:ss")
         val timeText = LocalTime.ofNanoOfDay(_remainingTimeMillis.value * 1_000_000).format(formatter)
 
+        // Create intent to return to the main activity when tapped
+        val activityIntent = Intent(this, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP
+        }
+
+        val pendingIntent = PendingIntent.getActivity(
+            this,
+            0,
+            activityIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+
         return NotificationCompat.Builder(this, "timer_channel")
-            .setContentTitle("Timer Running")
-            .setContentText("Time left: $timeText")
-            .setSmallIcon(R.drawable.ic_fitness_center) // Replace with your icon
+            .setContentTitle("Workout Timer")
+            .setContentText("Rest time: $timeText")
+            .setSmallIcon(R.drawable.ic_fitness_center)
             .setOngoing(true)
+            .setContentIntent(pendingIntent)
             .build()
     }
 
