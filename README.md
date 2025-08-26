@@ -1,4 +1,13 @@
-# Gym Sets - Wear OS Training Timer
+<h1 align="center">Gym Sets - Wear OS Training Timer</h1>
+
+<p align="center">
+  <a href="#-funcionalidades">Funcionalidades</a> •
+  <a href="#-instalação">Instalação</a> •
+  <a href="#%EF%B8%8F-arquitetura-do-projeto">Arquitetura do Projeto</a> •
+  <a href="#-testes">Testes</a> •
+  <a href="#-funcionalidades">Funcionalidades</a>
+</p>      
+
 
 Um aplicativo Wear OS intuitivo e eficiente para gerenciamento de intervalos de descanso durante treinos. Desenvolvido especialmente para smartwatches, oferece uma experiência otimizada para acompanhar suas séries de exercícios.
 
@@ -31,7 +40,7 @@ Um aplicativo Wear OS intuitivo e eficiente para gerenciamento de intervalos de 
 - **Controle de Permissões:** Gerenciamento inteligente de permissões necessárias
 - **Tela de Conclusão:** Interface dedicada ao final do treino com opções de reiniciar
 
-## 🚀 Como Compilar e Executar
+## 🚀 Instalação
 
 ### Pré-requisitos
 - Android Studio (versão mais recente)
@@ -126,7 +135,7 @@ O projeto inclui testes abrangentes:
 ./gradlew connectedAndroidTest
 ```
 
-## 💡 Como Usar
+## 💡 Funcionalidades
 
 ### Configuração Inicial
 1. **Abra o aplicativo** no seu smartwatch Wear OS
