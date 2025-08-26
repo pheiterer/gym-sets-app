@@ -1,3 +1,5 @@
+<h3 align="center"><img width="221" height="248" alt="imagem_2025-08-26_200224836 (1)" src="https://github.com/user-attachments/assets/470dd39b-c745-4811-a9c3-84958e1644d1" /></h3>
+
 <h1 align="center">Gym Sets - Wear OS Training Timer</h1>
 
 <p align="center">
