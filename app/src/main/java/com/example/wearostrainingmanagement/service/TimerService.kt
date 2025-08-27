@@ -5,11 +5,14 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.Context
 import android.content.Intent
 import android.os.Binder
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
+import android.os.VibrationEffect
+import android.os.Vibrator
 import androidx.core.app.NotificationCompat
 import com.example.wearostrainingmanagement.R
 import com.example.wearostrainingmanagement.presentation.MainActivity
@@ -59,6 +62,11 @@ class TimerService : Service() {
             }
             if (_remainingTimeMillis.value <= 0) {
                 _isTimerRunning.value = false
+                // Trigger vibration when timer completes
+                triggerVibration()
+                // Show completion notification
+                showCompletionNotification()
+                // Send completion broadcast
                 val intent = Intent(ACTION_TIMER_FINISH)
                 intent.setPackage(packageName)
                 sendBroadcast(intent)
@@ -71,7 +79,9 @@ class TimerService : Service() {
         _isTimerRunning.value = false
         timerJob?.cancel()
         releaseWakeLock()
-        stopForeground(false)
+        // Remove the notification when timer is paused
+        stopForeground(true)
+        removeNotification()
     }
 
     fun stopTimer() {
@@ -79,7 +89,9 @@ class TimerService : Service() {
         timerJob?.cancel()
         _remainingTimeMillis.value = 0
         releaseWakeLock()
-        stopForeground(false)
+        // Remove the notification when timer is stopped
+        stopForeground(true)
+        removeNotification()
     }
 
     private fun createNotification(): Notification {
@@ -114,12 +126,90 @@ class TimerService : Service() {
     }
 
     private fun createNotificationChannel() {
-        val channel = NotificationChannel(
+        // Timer service channel (low priority)
+        val timerChannel = NotificationChannel(
             "timer_channel",
             "Timer Service",
             NotificationManager.IMPORTANCE_LOW
         )
-        getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+        
+        // Completion notification channel (high priority)
+        val completionChannel = NotificationChannel(
+            "completion_channel",
+            "Rest Complete Notifications",
+            NotificationManager.IMPORTANCE_HIGH
+        ).apply {
+            description = "Notifications when rest time is over"
+            enableVibration(true)
+            vibrationPattern = longArrayOf(0, 500, 250, 500)
+        }
+        
+        val notificationManager = getSystemService(NotificationManager::class.java)
+        notificationManager.createNotificationChannel(timerChannel)
+        notificationManager.createNotificationChannel(completionChannel)
+    }
+
+    private fun showCompletionNotification() {
+        createNotificationChannel() // Ensure both channels exist
+        val notificationManager = getSystemService(NotificationManager::class.java)
+        
+        // Create intent to return to the main activity when tapped
+        val activityIntent = Intent(this, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_NEW_TASK
+        }
+
+        val pendingIntent = PendingIntent.getActivity(
+            this,
+            0,
+            activityIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+
+        val completionNotification = NotificationCompat.Builder(this, "completion_channel")
+            .setContentTitle(getString(R.string.rest_time_over))
+            .setContentText(getString(R.string.time_for_next_set))
+            .setSmallIcon(R.drawable.ic_fitness_center)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setAutoCancel(true) // Automatically remove when tapped
+            .setContentIntent(pendingIntent)
+            .setVibrate(longArrayOf(0, 500, 250, 500)) // Additional vibration pattern
+            .build()
+
+        // Stop the foreground service but show the completion notification
+        stopForeground(false) // Keep notification visible
+        notificationManager.notify(2, completionNotification) // Use different ID for completion notification
+        
+        // Remove the ongoing timer notification
+        notificationManager.cancel(1)
+    }
+
+    fun clearNotification() {
+        removeNotification()
+        // Also remove completion notification if it exists
+        val notificationManager = getSystemService(NotificationManager::class.java)
+        notificationManager.cancel(2)
+    }
+
+    private fun triggerVibration() {
+        try {
+            val vibrator = getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val vibrationEffect = VibrationEffect.createOneShot(500, VibrationEffect.DEFAULT_AMPLITUDE)
+                vibrator.vibrate(vibrationEffect)
+            } else {
+                @Suppress("DEPRECATION")
+                vibrator.vibrate(500)
+            }
+        } catch (e: Exception) {
+            // Handle any vibration errors gracefully
+        }
+    }
+
+    private fun removeNotification() {
+        val notificationManager = getSystemService(NotificationManager::class.java)
+        notificationManager.cancel(1) // Timer notification
+        notificationManager.cancel(2) // Completion notification
     }
 
     private fun acquireWakeLock() {
@@ -136,6 +226,9 @@ class TimerService : Service() {
     override fun onDestroy() {
         serviceScope.cancel()
         releaseWakeLock()
+        // Ensure notification is removed when service is destroyed
+        removeNotification()
+        stopForeground(true)
         super.onDestroy()
     }
 }

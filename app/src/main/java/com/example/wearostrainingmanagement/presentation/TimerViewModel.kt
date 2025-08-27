@@ -10,10 +10,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.wearostrainingmanagement.service.TimerService
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
@@ -62,9 +60,7 @@ class TimerViewModel : ViewModel() {
     fun handleTimerCompletion() {
         when (_activityPhase.value) {
             ActivityPhase.REST -> {
-                viewModelScope.launch {
-                    _vibrationEffect.emit(Unit)
-                }
+                // Vibration is now handled by the TimerService
                 if (_currentSet.value < _totalSets.value) {
                     // Pause and wait for user to start next set
                     _currentSet.update { it + 1 }
@@ -92,12 +88,13 @@ class TimerViewModel : ViewModel() {
         timerService?.isTimerRunning
             ?.onEach { isRunning ->
                 _timerState.value = if (isRunning) TimerState.RUNNING else TimerState.PAUSED
+                // Clear notification when app is in foreground and timer is not running
+                if (!isRunning && _activityPhase.value == ActivityPhase.IDLE) {
+                    timerService?.clearNotification()
+                }
             }
             ?.launchIn(viewModelScope)
     }
-
-    private val _vibrationEffect = MutableSharedFlow<Unit>(replay = 0)
-    val vibrationEffect = _vibrationEffect.asSharedFlow()
 
     // Core timer states
     private val _remainingTimeMillis = MutableStateFlow(0L)
@@ -159,6 +156,8 @@ class TimerViewModel : ViewModel() {
                 timerService?.pauseTimer()
             }
             TimerState.PAUSED -> {
+                // Clear completion notification when starting timer
+                timerService?.clearNotification()
                 timerService?.startTimer(_remainingTimeMillis.value)
             }
             TimerState.RESET -> {
@@ -204,6 +203,14 @@ class TimerViewModel : ViewModel() {
             else -> {
                 // Do nothing for other phases
             }
+        }
+    }
+
+    fun clearNotificationIfNeeded() {
+        // Clear notification if we're in idle state or timer is not running
+        if (_activityPhase.value == ActivityPhase.IDLE || 
+            (_timerState.value != TimerState.RUNNING && _activityPhase.value != ActivityPhase.REST)) {
+            timerService?.clearNotification()
         }
     }
 

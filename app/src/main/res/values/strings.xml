@@ -13,4 +13,6 @@
     <string name="permissions_required_message">This app requires notification permissions to function properly.</string>
     <string name="grant_permissions">Grant Permissions</string>
     <string name="rest">Rest</string>
+    <string name="rest_time_over">Rest Time Over!</string>
+    <string name="time_for_next_set">Time to start your next set</string>
 </resources>
