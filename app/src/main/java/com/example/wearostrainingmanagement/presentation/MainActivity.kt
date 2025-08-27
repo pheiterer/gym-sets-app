@@ -31,8 +31,6 @@ import android.os.Build
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import android.content.pm.PackageManager
-import android.os.VibrationEffect
-import android.os.Vibrator
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
@@ -141,6 +139,9 @@ class MainActivity : ComponentActivity() {
                     val observer = LifecycleEventObserver { _, event ->
                         if (event == Lifecycle.Event.ON_START) {
                             viewModel.bindService(applicationContext)
+                        } else if (event == Lifecycle.Event.ON_RESUME) {
+                            // Clear any orphaned notifications when app comes to foreground
+                            viewModel.clearNotificationIfNeeded()
                         } else if (event == Lifecycle.Event.ON_DESTROY) {
                             viewModel.unbindService(applicationContext)
                         }
@@ -183,15 +184,7 @@ internal fun TimerAppScreen(
     timerViewModel: TimerViewModel, 
     isAmbient: Boolean
 ) {
-    val context = LocalContext.current
-    LaunchedEffect(timerViewModel) {
-        timerViewModel.vibrationEffect.collect {
-            val vibrator = context.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
-            val vibrationEffect = VibrationEffect.createOneShot(500, VibrationEffect.DEFAULT_AMPLITUDE)
-            vibrator.vibrate(vibrationEffect)
-        }
-    }
-
+    // Vibration is now handled by the TimerService
     val timerState by timerViewModel.timerState.collectAsStateWithLifecycle()
     val timerText by timerViewModel.timerText.collectAsStateWithLifecycle()
     val activityPhase by timerViewModel.activityPhase.collectAsStateWithLifecycle()
