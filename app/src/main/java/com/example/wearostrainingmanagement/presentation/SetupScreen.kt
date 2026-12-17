@@ -117,11 +117,13 @@ private fun WorkoutSetupScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row {
                     PickerLabel(stringResource(R.string.sets))
                     PickerLabel(stringResource(R.string.rest))
                 }
                 PickerGroup(
+                    // Keep both pickers in place so they stay under their labels.
+                    autoCenter = false,
                     selectedPickerState = if (setupState.selectedPicker == SETS_PICKER)
                         setupState.setsPickerState else setupState.restPickerState,
                 ) {
@@ -129,7 +131,7 @@ private fun WorkoutSetupScreen(
                         pickerState = setupState.setsPickerState,
                         selected = setupState.selectedPicker == SETS_PICKER,
                         onSelected = { setupState.selectedPicker = SETS_PICKER },
-                        contentDescription = { setsDescription },
+                        contentDescription = { "$setsDescription, ${setupState.sets}" },
                         modifier = Modifier.size(PICKER_WIDTH, PICKER_HEIGHT),
                     ) { index, _ ->
                         PickerOption(setsRange[index].toString())
@@ -138,7 +140,7 @@ private fun WorkoutSetupScreen(
                         pickerState = setupState.restPickerState,
                         selected = setupState.selectedPicker == REST_PICKER,
                         onSelected = { setupState.selectedPicker = REST_PICKER },
-                        contentDescription = { restDescription },
+                        contentDescription = { "$restDescription, ${formatRest(setupState.restSeconds)}" },
                         modifier = Modifier.size(PICKER_WIDTH, PICKER_HEIGHT),
                     ) { index, _ ->
                         PickerOption(formatRest(restTimeRange[index]))
@@ -160,7 +162,7 @@ private fun WorkoutSetupScreen(
     }
 }
 
-private val PICKER_WIDTH = 64.dp
+private val PICKER_WIDTH = 76.dp
 private val PICKER_HEIGHT = 96.dp
 
 @Composable

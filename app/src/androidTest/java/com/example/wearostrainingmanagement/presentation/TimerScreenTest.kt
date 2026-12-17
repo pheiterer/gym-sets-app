@@ -14,6 +14,8 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.semantics.SemanticsProperties
 import org.junit.Rule
 import org.junit.Test
 
@@ -125,17 +127,12 @@ class TimerScreenTest {
     fun testWorkoutCompletionAndStartAgain() {
         composeTestRule.waitForIdle()
         // Set sets to 1
-        composeTestRule.onNodeWithContentDescription("Sets picker").performTouchInput {
-            swipeDown(startY = centerY, endY = centerY + 50)
-        }
-        composeTestRule.onNodeWithContentDescription("Sets picker").performTouchInput {
-            swipeDown(startY = centerY, endY = centerY + 50)
-        }
+        selectPickerValue("Sets picker", 1, ::parseSets)
         composeTestRule.waitForIdle()
 
 
         // Set rest time to 5 seconds
-        selectRestTimeSeconds(5)
+        selectPickerValue("Rest Time picker", 5, ::parseRest)
         composeTestRule.waitForIdle()
 
         // Start the timer
@@ -166,17 +163,12 @@ class TimerScreenTest {
     fun testWorkoutCompletionAndReturnToStart() {
         composeTestRule.waitForIdle()
         // Set sets to 1
-        composeTestRule.onNodeWithContentDescription("Sets picker").performTouchInput {
-            swipeDown(startY = centerY, endY = centerY + 50)
-        }
-        composeTestRule.onNodeWithContentDescription("Sets picker").performTouchInput {
-            swipeDown(startY = centerY, endY = centerY + 50)
-        }
+        selectPickerValue("Sets picker", 1, ::parseSets)
         composeTestRule.waitForIdle()
 
 
         // Set rest time to 5 seconds
-        selectRestTimeSeconds(5)
+        selectPickerValue("Rest Time picker", 5, ::parseRest)
         composeTestRule.waitForIdle()
 
         // Start the timer
@@ -205,14 +197,12 @@ class TimerScreenTest {
     fun testSetCounterIncrements() {
         composeTestRule.waitForIdle()
         // Set sets to 2
-        composeTestRule.onNodeWithContentDescription("Sets picker").performTouchInput {
-            swipeDown(startY = centerY, endY = centerY + 50)
-        }
+        selectPickerValue("Sets picker", 2, ::parseSets)
         composeTestRule.waitForIdle()
 
 
         // Set rest time to 5 seconds
-        selectRestTimeSeconds(5)
+        selectPickerValue("Rest Time picker", 5, ::parseRest)
         composeTestRule.waitForIdle()
 
         // Start the timer
@@ -294,22 +284,38 @@ class TimerScreenTest {
     }
 
     /**
-     * Scrolls the rest picker from its default ([DEFAULT_REST_SECONDS]) down to [seconds].
-     * Each swipe moves the picker one 5-second step.
+     * Scrolls the picker described by [label] until it reports [target].
+     * Each picker's content description ends with its value, e.g. "Rest Time picker, 0:45",
+     * so we read it back instead of counting swipes, which depends on the screen size.
      */
-    private fun selectRestTimeSeconds(seconds: Int) {
-        // Focus the rest picker first; the sets picker is selected by default.
-        composeTestRule.onNodeWithContentDescription("Rest Time picker").performClick()
+    private fun selectPickerValue(label: String, target: Int, parse: (String) -> Int) {
+        val picker = composeTestRule.onNodeWithContentDescription(label, substring = true)
+        // In a picker group only the focused picker scrolls; tap to focus it.
+        picker.performClick()
         composeTestRule.waitForIdle()
-        repeat((DEFAULT_REST_SECONDS - seconds) / REST_STEP_SECONDS) {
-            composeTestRule.onNodeWithContentDescription("Rest Time picker").performTouchInput {
-                swipeDown(startY = centerY, endY = centerY + 50)
+        repeat(MAX_PICKER_SWIPES) {
+            val description = picker.fetchSemanticsNode()
+                .config[SemanticsProperties.ContentDescription].first()
+            val current = parse(description.substringAfterLast(", "))
+            if (current == target) return
+            picker.performTouchInput {
+                // Dragging down reveals smaller values, dragging up larger ones.
+                if (current > target) swipeDown(startY = centerY, endY = centerY + 40)
+                else swipeUp(startY = centerY, endY = centerY - 40)
             }
+            composeTestRule.waitForIdle()
         }
+        throw AssertionError("$label never reached $target")
+    }
+
+    private fun parseSets(value: String) = value.toInt()
+
+    private fun parseRest(value: String): Int {
+        val (minutes, seconds) = value.split(":").map(String::toInt)
+        return minutes * 60 + seconds
     }
 
     private companion object {
-        const val DEFAULT_REST_SECONDS = 60
-        const val REST_STEP_SECONDS = 5
+        const val MAX_PICKER_SWIPES = 40
     }
 }
