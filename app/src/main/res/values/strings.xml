@@ -15,4 +15,31 @@
     <string name="rest">Rest</string>
     <string name="rest_time_over">Rest Time Over!</string>
     <string name="time_for_next_set">Time to start your next set</string>
+    <string name="muscles">Muscles</string>
+    <string name="select_muscles">Select</string>
+    <string name="no_muscles_today">Nothing marked today</string>
+    <string name="upper_body">Upper body</string>
+    <string name="lower_body">Lower body</string>
+    <string name="body_front">Front</string>
+    <string name="body_back">Back</string>
+    <string name="marked_today">%1$d today</string>
+    <string name="last_trained_never">Never</string>
+    <string name="last_trained_today">Today</string>
+    <string name="last_trained_yesterday">Yesterday</string>
+    <plurals name="last_trained_days_ago">
+        <item quantity="one">%1$d day ago</item>
+        <item quantity="other">%1$d days ago</item>
+    </plurals>
+    <string name="muscle_chest">Chest</string>
+    <string name="muscle_shoulders">Shoulders</string>
+    <string name="muscle_biceps">Biceps</string>
+    <string name="muscle_forearms">Forearms</string>
+    <string name="muscle_abs">Abs</string>
+    <string name="muscle_back">Back</string>
+    <string name="muscle_lower_back">Lower back</string>
+    <string name="muscle_triceps">Triceps</string>
+    <string name="muscle_quads">Quads</string>
+    <string name="muscle_glutes">Glutes</string>
+    <string name="muscle_hamstrings">Hamstrings</string>
+    <string name="muscle_calves">Calves</string>
 </resources>
