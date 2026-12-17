@@ -71,11 +71,12 @@ internal fun TimerAppScreen(
     when (activityPhase) {
         ActivityPhase.IDLE -> IdleNavigation(
             muscleViewModel = viewModel(factory = MuscleViewModel.Factory),
-            onTimerStart = { sets, restTimeSec ->
+            onTimerStart = { sets, restTimeSec, targets ->
                 timerViewModel.startWorkout(
                     restMinutes = restTimeSec / 60,
                     restSeconds = restTimeSec % 60,
-                    sets = sets
+                    sets = sets,
+                    targets = targets
                 )
             }
         )

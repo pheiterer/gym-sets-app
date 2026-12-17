@@ -7,6 +7,12 @@ import android.content.Intent
 import android.content.ServiceConnection
 import android.os.IBinder
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.example.wearostrainingmanagement.appContainer
+import com.example.wearostrainingmanagement.data.muscles.MuscleTargets
 import androidx.lifecycle.viewModelScope
 import com.example.wearostrainingmanagement.service.TimerService
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -25,7 +31,10 @@ import kotlinx.coroutines.launch
 
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class TimerViewModel : ViewModel() {
+class TimerViewModel(
+    /** Saves the sets of a finished or interrupted block for its muscles. */
+    private val recordBlock: (MuscleTargets, Int) -> Unit = { _, _ -> },
+) : ViewModel() {
 
     @SuppressLint("StaticFieldLeak") // Service is properly bound/unbound in lifecycle
     private var timerService: TimerService? = null
@@ -68,9 +77,7 @@ class TimerViewModel : ViewModel() {
                     _timerState.update { TimerState.PAUSED }
                     _remainingTimeMillis.update { _restTimeMillis.value }
                 } else {
-                    // All sets completed
-                    _activityPhase.update { ActivityPhase.COMPLETED }
-                    _timerState.update { TimerState.RESET } // Or a new "FINISHED" state
+                    finishBlock()
                 }
             }
             ActivityPhase.IDLE, ActivityPhase.COMPLETED -> {
@@ -143,7 +150,20 @@ class TimerViewModel : ViewModel() {
             "00:00"
         )
 
-    fun startWorkout(restMinutes: Int, restSeconds: Int, sets: Int) {
+    private val _targets = MutableStateFlow<MuscleTargets?>(null)
+    val targets = _targets.asStateFlow()
+
+    /**
+     * Starts a block of [sets]. [targets] defaults to the previous block's
+     * muscles, which is what "Start again" wants.
+     */
+    fun startWorkout(
+        restMinutes: Int,
+        restSeconds: Int,
+        sets: Int,
+        targets: MuscleTargets? = _targets.value,
+    ) {
+        _targets.value = targets
         val newRestTimeMillis = ((restMinutes * 60 + restSeconds) * 1000L)
 
         if (newRestTimeMillis < 0L || sets <= 0) {
@@ -184,6 +204,7 @@ class TimerViewModel : ViewModel() {
     }
 
     fun resetTimer() {
+        recordInterruptedBlock()
         timerService?.stopTimer()
         _activityPhase.update { ActivityPhase.IDLE }
         _timerState.update { TimerState.RESET }
@@ -207,9 +228,7 @@ class TimerViewModel : ViewModel() {
                     _timerState.update { TimerState.PAUSED }
                     _remainingTimeMillis.update { _restTimeMillis.value }
                 } else {
-                    // All sets completed
-                    _activityPhase.update { ActivityPhase.COMPLETED }
-                    _timerState.update { TimerState.RESET }
+                    finishBlock()
                 }
             }
             else -> {
@@ -228,8 +247,32 @@ class TimerViewModel : ViewModel() {
 
     override fun onCleared() {
         super.onCleared()
+        // Closing the app mid-block keeps the sets already done.
+        recordInterruptedBlock()
         // Clean up service connections and coroutines
         timerService?.stopTimer()
+    }
+
+    /** All sets done: save them and show the completion screen. */
+    private fun finishBlock() {
+        _activityPhase.update { ActivityPhase.COMPLETED }
+        _timerState.update { TimerState.RESET }
+        _targets.value?.let { recordBlock(it, _totalSets.value) }
+    }
+
+    private fun recordInterruptedBlock() {
+        if (_activityPhase.value != ActivityPhase.REST) return
+        _targets.value?.let { recordBlock(it, setsDone()) }
+    }
+
+    /**
+     * Sets finished so far. The current set counts once its rest has started:
+     * the user presses play right after finishing the set.
+     */
+    internal fun setsDone(): Int {
+        val restStarted = _timerState.value == TimerState.RUNNING ||
+            _remainingTimeMillis.value < _restTimeMillis.value
+        return _currentSet.value - 1 + if (restStarted) 1 else 0
     }
 
     internal fun setPreviewState(
@@ -246,5 +289,12 @@ class TimerViewModel : ViewModel() {
 
     companion object {
         const val FINAL_COUNTDOWN_MILLIS = 10_000L
+
+        val Factory: ViewModelProvider.Factory = viewModelFactory {
+            initializer {
+                val repository = this[APPLICATION_KEY]!!.appContainer.muscleRepository
+                TimerViewModel(recordBlock = repository::recordBlock)
+            }
+        }
     }
 }

@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -43,10 +44,11 @@ import com.example.wearostrainingmanagement.presentation.theme.RecencyFresh
 import com.example.wearostrainingmanagement.presentation.theme.RecencyOverdue
 import java.time.format.DateTimeFormatter
 
-/** Pager page that summarizes today's muscles and opens the picker. */
+/** Pager page that summarizes today's muscles and suggests what's due. */
 @Composable
 fun MusclesPage(state: MuscleUiState, onOpen: () -> Unit) {
     val trained = state.trainedToday
+    val suggested = state.suggested
     ScreenScaffold { _ ->
         Box(modifier = Modifier.fillMaxSize()) {
             Column(
@@ -70,6 +72,21 @@ fun MusclesPage(state: MuscleUiState, onOpen: () -> Unit) {
                     maxLines = 3,
                     overflow = TextOverflow.Ellipsis
                 )
+                if (suggested.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        RecencyDot(state.lastTrained(suggested.first()).recency)
+                        Spacer(modifier = Modifier.size(6.dp))
+                        Text(
+                            text = stringResource(
+                                R.string.suggested_today,
+                                suggested.map { stringResource(it.label) }.joinToString(", ")
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
             }
             EdgeButton(
                 onClick = onOpen,
@@ -114,7 +131,7 @@ fun MuscleRegionsScreen(state: MuscleUiState, onRegionClick: (BodyRegion) -> Uni
 fun MuscleGroupsScreen(
     region: BodyRegion,
     state: MuscleUiState,
-    onToggle: (MuscleGroup) -> Unit
+    onOpen: (MuscleGroup) -> Unit
 ) {
     val listState = rememberTransformingLazyColumnState()
     ScreenScaffold(scrollState = listState) { contentPadding ->
@@ -126,15 +143,18 @@ fun MuscleGroupsScreen(
                 item { ListSubHeader { Text(stringResource(side.label)) } }
                 groups.forEach { group ->
                     item {
-                        val record = state.recordOf(group)
-                        val checked = record.isTrainedOn(state.today)
-                        val lastTrained = LastTrained.of(record.last, state.today)
-                        CheckboxButton(
-                            checked = checked,
-                            onCheckedChange = { onToggle(group) },
+                        val lastTrained = state.lastTrained(group)
+                        val trainedToday = lastTrained == LastTrained.Today
+                        Button(
+                            onClick = { onOpen(group) },
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("muscle_${group.name}"),
+                            colors = if (trainedToday) ButtonDefaults.filledTonalButtonColors(
+                                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                secondaryContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            ) else ButtonDefaults.filledTonalButtonColors(),
                             icon = { RecencyDot(lastTrained.recency) },
                             label = { Text(stringResource(group.label)) },
                             secondaryLabel = { Text(lastTrainedText(lastTrained)) }
@@ -146,8 +166,76 @@ fun MuscleGroupsScreen(
     }
 }
 
+/** One muscle: mark it by hand, see this week's volume and every day it was trained. */
 @Composable
-private fun RecencyDot(recency: Recency) {
+fun MuscleDetailScreen(
+    group: MuscleGroup,
+    state: MuscleUiState,
+    onToggle: () -> Unit,
+) {
+    val history = state.historyOf(group)
+    val listState = rememberTransformingLazyColumnState()
+    ScreenScaffold(scrollState = listState) { contentPadding ->
+        TransformingLazyColumn(state = listState, contentPadding = contentPadding) {
+            item { ListHeader { Text(stringResource(group.label)) } }
+            item {
+                CheckboxButton(
+                    checked = history.isTrainedOn(state.today),
+                    onCheckedChange = { onToggle() },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("trained_today"),
+                    label = { Text(stringResource(R.string.trained_today)) }
+                )
+            }
+            item {
+                Text(
+                    text = stringResource(
+                        R.string.this_week,
+                        setsText(state.weeklyHalfSets(group))
+                    ),
+                    modifier = Modifier.padding(vertical = 4.dp),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            item { ListSubHeader { Text(stringResource(R.string.history)) } }
+            if (history.days.isEmpty()) {
+                item {
+                    Text(
+                        text = stringResource(R.string.no_history),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            history.days.forEach { day ->
+                item(key = day.date.toEpochDay()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = day.date.format(shortDateFormatter),
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                        Text(
+                            text = if (day.halfSets == 0) stringResource(R.string.marked_by_hand)
+                            else setsText(day.halfSets),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun RecencyDot(recency: Recency) {
     val color = when (recency) {
         Recency.FRESH -> RecencyFresh
         Recency.DUE -> RecencyDue
@@ -163,7 +251,7 @@ private fun RecencyDot(recency: Recency) {
 private val shortDateFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM")
 
 @Composable
-private fun lastTrainedText(lastTrained: LastTrained): String = when (lastTrained) {
+internal fun lastTrainedText(lastTrained: LastTrained): String = when (lastTrained) {
     LastTrained.Never -> stringResource(R.string.last_trained_never)
     LastTrained.Today -> stringResource(R.string.last_trained_today)
     LastTrained.Yesterday -> stringResource(R.string.last_trained_yesterday)
@@ -171,3 +259,12 @@ private fun lastTrainedText(lastTrained: LastTrained): String = when (lastTraine
         pluralStringResource(R.plurals.last_trained_days_ago, lastTrained.days, lastTrained.days)
     is LastTrained.On -> lastTrained.date.format(shortDateFormatter)
 }
+
+/** "1 set", "4 sets", "1.5 sets": secondary muscles add half sets. */
+@Composable
+internal fun setsText(halfSets: Int): String =
+    if (halfSets == 2) stringResource(R.string.one_set)
+    else stringResource(R.string.sets_count, formatHalfSets(halfSets))
+
+internal fun formatHalfSets(halfSets: Int): String =
+    if (halfSets % 2 == 0) "${halfSets / 2}" else "${halfSets / 2}.5"

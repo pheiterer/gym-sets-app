@@ -37,6 +37,17 @@ import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.rememberPickerState
 import com.example.wearostrainingmanagement.R
+import com.example.wearostrainingmanagement.data.muscles.MuscleGroup
+import com.example.wearostrainingmanagement.data.muscles.MuscleTargets
+import com.example.wearostrainingmanagement.presentation.theme.OnWarningAmber
+import com.example.wearostrainingmanagement.presentation.theme.WarningAmber
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.wear.compose.material3.ButtonDefaults
+import androidx.wear.compose.material3.CompactButton
 
 const val MUSCLES_PAGE = 0
 const val SETUP_PAGE = 1
@@ -57,6 +68,25 @@ class WorkoutSetupState(
     selectedPicker: MutableIntState,
 ) {
     var selectedPicker by selectedPicker
+
+    /** Main muscle of the next block; required before it can start. */
+    var primary by mutableStateOf<MuscleGroup?>(null)
+    var secondary by mutableStateOf(emptySet<MuscleGroup>())
+
+    /** Set when Start was pressed before choosing a muscle: start once chosen. */
+    var startWhenTargetsChosen by mutableStateOf(false)
+
+    val targets: MuscleTargets?
+        get() = primary?.let { MuscleTargets(it, secondary - it) }
+
+    fun choosePrimary(group: MuscleGroup) {
+        primary = group
+        secondary = secondary - group
+    }
+
+    fun toggleSecondary(group: MuscleGroup) {
+        secondary = if (group in secondary) secondary - group else secondary + group
+    }
 
     val sets: Int get() = setsRange[setsPickerState.selectedOptionIndex]
     val restSeconds: Int get() = restTimeRange[restPickerState.selectedOptionIndex]
@@ -86,14 +116,15 @@ fun rememberWorkoutSetupState(): WorkoutSetupState {
 @Composable
 fun SetupPager(
     setupState: WorkoutSetupState,
-    onTimerStart: (sets: Int, restTimeSeconds: Int) -> Unit,
+    onTimerStart: (sets: Int, restTimeSeconds: Int, targets: MuscleTargets) -> Unit,
+    onChooseTargets: () -> Unit,
     musclesPage: @Composable () -> Unit,
 ) {
     HorizontalPagerScaffold(pagerState = setupState.pagerState) {
         HorizontalPager(state = setupState.pagerState) { page ->
             when (page) {
                 MUSCLES_PAGE -> musclesPage()
-                SETUP_PAGE -> WorkoutSetupScreen(setupState, onTimerStart)
+                SETUP_PAGE -> WorkoutSetupScreen(setupState, onTimerStart, onChooseTargets)
             }
         }
     }
@@ -103,7 +134,8 @@ fun SetupPager(
 @Composable
 private fun WorkoutSetupScreen(
     setupState: WorkoutSetupState,
-    onTimerStart: (sets: Int, restTimeSeconds: Int) -> Unit,
+    onTimerStart: (sets: Int, restTimeSeconds: Int, targets: MuscleTargets) -> Unit,
+    onChooseTargets: () -> Unit,
 ) {
     val setsDescription = stringResource(R.string.sets_picker)
     val restDescription = stringResource(R.string.rest_picker)
@@ -113,10 +145,16 @@ private fun WorkoutSetupScreen(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(top = 28.dp, bottom = 44.dp),
+                    .padding(top = 26.dp, bottom = 40.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
+                TargetChip(setupState.targets) {
+                    // Opened from the chip: only choose, don't start afterwards.
+                    setupState.startWhenTargetsChosen = false
+                    onChooseTargets()
+                }
+                Spacer(modifier = Modifier.height(4.dp))
                 Row {
                     PickerLabel(stringResource(R.string.sets))
                     PickerLabel(stringResource(R.string.rest))
@@ -149,7 +187,16 @@ private fun WorkoutSetupScreen(
             }
 
             EdgeButton(
-                onClick = { onTimerStart(setupState.sets, setupState.restSeconds) },
+                onClick = {
+                    val targets = setupState.targets
+                    if (targets != null) {
+                        onTimerStart(setupState.sets, setupState.restSeconds, targets)
+                    } else {
+                        // The main muscle is required: ask for it, then start.
+                        setupState.startWhenTargetsChosen = true
+                        onChooseTargets()
+                    }
+                },
                 modifier = Modifier.align(Alignment.BottomCenter),
                 buttonSize = EdgeButtonSize.ExtraSmall
             ) {
@@ -163,7 +210,30 @@ private fun WorkoutSetupScreen(
 }
 
 private val PICKER_WIDTH = 76.dp
-private val PICKER_HEIGHT = 96.dp
+private val PICKER_HEIGHT = 76.dp
+
+/** "For: Chest +1" chip; amber until a main muscle is chosen. */
+@Composable
+private fun TargetChip(targets: MuscleTargets?, onClick: () -> Unit) {
+    val text = when {
+        targets == null -> stringResource(R.string.choose_muscle)
+        targets.secondary.isEmpty() -> stringResource(targets.primary.label)
+        else -> stringResource(
+            R.string.target_with_more,
+            stringResource(targets.primary.label),
+            targets.secondary.size
+        )
+    }
+    CompactButton(
+        onClick = onClick,
+        modifier = Modifier.testTag("target_chip"),
+        colors = if (targets == null) ButtonDefaults.buttonColors(
+            containerColor = WarningAmber,
+            contentColor = OnWarningAmber
+        ) else ButtonDefaults.filledTonalButtonColors(),
+        label = { Text(text, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+    )
+}
 
 @Composable
 private fun PickerLabel(text: String) {
