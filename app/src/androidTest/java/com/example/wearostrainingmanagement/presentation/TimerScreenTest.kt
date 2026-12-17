@@ -11,7 +11,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.swipeDown
@@ -30,31 +29,23 @@ class TimerScreenTest {
     fun testIdleStateIsDisplayed() {
         composeTestRule.waitForIdle()
         // The MainActivity starts in the IDLE state by default.
+        // Sets and rest are picked side by side on the setup page.
         composeTestRule.onNodeWithText("Sets").assertIsDisplayed()
-        // Swipe to the "Rest Time" page
-        composeTestRule
-            .onRoot()
-            .performTouchInput {
-                swipeLeft()
-            }
-        composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithText("Rest Time").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Rest").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Start Timer").assertIsDisplayed()
     }
 
     @Test
     fun testStartButtonTransitionsToRestState() {
-        composeTestRule.waitForIdle()
-        // Swipe to the "Rest Time" page to reveal the "Start" button
-        composeTestRule.onRoot().performTouchInput { swipeLeft() }
         composeTestRule.waitForIdle()
         // Find the "Start" button and click it.
         composeTestRule.onNodeWithContentDescription("Start Timer").performClick()
         composeTestRule.waitForIdle()
 
         // After clicking "Start", the UI should transition to the REST state.
-        composeTestRule.onNodeWithText("Rest").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Resume").assertIsDisplayed()
         // Default sets is 3, from the NumberPicker's initial state
-        composeTestRule.onNodeWithText("Set: 1 / 3").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Set 1 of 3").assertIsDisplayed()
         // Default rest time is 60s
         composeTestRule.onNodeWithText("01:00").assertIsDisplayed()
     }
@@ -63,8 +54,6 @@ class TimerScreenTest {
     fun testStopButtonTransitionsToIdleState() {
         composeTestRule.waitForIdle()
         // First, start the timer to get to the REST state.
-        composeTestRule.onRoot().performTouchInput { swipeLeft() }
-        composeTestRule.waitForIdle()
         composeTestRule.onNodeWithContentDescription("Start Timer").performClick()
         composeTestRule.waitForIdle()
 
@@ -80,8 +69,6 @@ class TimerScreenTest {
     fun testPauseAndResumeFromRestState() {
         composeTestRule.waitForIdle()
         // First, start the timer to get to the REST state.
-        composeTestRule.onRoot().performTouchInput { swipeLeft() }
-        composeTestRule.waitForIdle()
         composeTestRule.onNodeWithContentDescription("Start Timer").performClick()
         composeTestRule.waitForIdle()
 
@@ -90,7 +77,7 @@ class TimerScreenTest {
         composeTestRule.waitForIdle()
 
         // Double-tap the screen to pause the timer.
-        composeTestRule.onNodeWithText("Rest").performTouchInput {
+        composeTestRule.onNodeWithText("Set 1 of 3").performTouchInput {
             doubleClick()
         }
         composeTestRule.waitForIdle()
@@ -110,8 +97,6 @@ class TimerScreenTest {
     fun testResetRestTimeButton() {
         composeTestRule.waitForIdle()
         // First, start the timer to get to the REST state.
-        composeTestRule.onRoot().performTouchInput { swipeLeft() }
-        composeTestRule.waitForIdle()
         composeTestRule.onNodeWithContentDescription("Start Timer").performClick()
         composeTestRule.waitForIdle()
 
@@ -123,7 +108,7 @@ class TimerScreenTest {
         Thread.sleep(2000)
 
         // Double-tap the screen to pause the timer.
-        composeTestRule.onNodeWithText("Rest").performTouchInput {
+        composeTestRule.onNodeWithText("Set 1 of 3").performTouchInput {
             doubleClick()
         }
         composeTestRule.waitForIdle()
@@ -148,9 +133,6 @@ class TimerScreenTest {
         }
         composeTestRule.waitForIdle()
 
-        // Swipe to the "Rest Time" page
-        composeTestRule.onRoot().performTouchInput { swipeLeft() }
-        composeTestRule.waitForIdle()
 
         // Set rest time to 5 seconds
         selectRestTimeSeconds(5)
@@ -175,8 +157,8 @@ class TimerScreenTest {
         composeTestRule.waitForIdle()
 
         // Verify that the timer restarts
-        composeTestRule.onNodeWithText("Rest").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Set: 1 / 1").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Resume").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Set 1 of 1").assertIsDisplayed()
         composeTestRule.onNodeWithText("00:05").assertIsDisplayed()
     }
 
@@ -192,9 +174,6 @@ class TimerScreenTest {
         }
         composeTestRule.waitForIdle()
 
-        // Swipe to the "Rest Time" page
-        composeTestRule.onRoot().performTouchInput { swipeLeft() }
-        composeTestRule.waitForIdle()
 
         // Set rest time to 5 seconds
         selectRestTimeSeconds(5)
@@ -231,9 +210,6 @@ class TimerScreenTest {
         }
         composeTestRule.waitForIdle()
 
-        // Swipe to the "Rest Time" page
-        composeTestRule.onRoot().performTouchInput { swipeLeft() }
-        composeTestRule.waitForIdle()
 
         // Set rest time to 5 seconds
         selectRestTimeSeconds(5)
@@ -249,12 +225,12 @@ class TimerScreenTest {
         // Wait for the timer to complete
         composeTestRule.waitUntil(timeoutMillis = 10000) {
             composeTestRule
-                .onAllNodesWithText("Set: 2 / 2")
+                .onAllNodesWithText("Set 2 of 2")
                 .fetchSemanticsNodes().isNotEmpty()
         }
 
         // Verify that the set counter has incremented
-        composeTestRule.onNodeWithText("Set: 2 / 2").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Set 2 of 2").assertIsDisplayed()
     }
 
     @Test
@@ -263,30 +239,27 @@ class TimerScreenTest {
         // Set sets to 3
         composeTestRule.waitForIdle()
 
-        // Swipe to the "Rest Time" page
-        composeTestRule.onRoot().performTouchInput { swipeLeft() }
-        composeTestRule.waitForIdle()
 
         // Start the timer (this will be in paused state initially)
         composeTestRule.onNodeWithContentDescription("Start Timer").performClick()
         composeTestRule.waitForIdle()
 
         // Verify we're in the first set
-        composeTestRule.onNodeWithText("Set: 1 / 3").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Set 1 of 3").assertIsDisplayed()
 
         // Click the Skip Set button
         composeTestRule.onNodeWithContentDescription("Skip Set").performClick()
         composeTestRule.waitForIdle()
 
         // Verify we moved to the second set
-        composeTestRule.onNodeWithText("Set: 2 / 3").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Set 2 of 3").assertIsDisplayed()
 
         // Skip to the third set
         composeTestRule.onNodeWithContentDescription("Skip Set").performClick()
         composeTestRule.waitForIdle()
 
         // Verify we moved to the third set
-        composeTestRule.onNodeWithText("Set: 3 / 3").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Set 3 of 3").assertIsDisplayed()
 
         // Skip the last set - should complete the workout
         composeTestRule.onNodeWithContentDescription("Skip Set").performClick()
@@ -299,7 +272,7 @@ class TimerScreenTest {
     @Test
     fun testMarkAndUnmarkMuscleGroup() {
         composeTestRule.waitForIdle()
-        // Muscles page sits to the right of Sets
+        // Muscles page sits to the left of the setup page
         composeTestRule.onRoot().performTouchInput { swipeRight() }
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithText("Muscles").assertIsDisplayed()
@@ -325,6 +298,9 @@ class TimerScreenTest {
      * Each swipe moves the picker one 5-second step.
      */
     private fun selectRestTimeSeconds(seconds: Int) {
+        // Focus the rest picker first; the sets picker is selected by default.
+        composeTestRule.onNodeWithContentDescription("Rest Time picker").performClick()
+        composeTestRule.waitForIdle()
         repeat((DEFAULT_REST_SECONDS - seconds) / REST_STEP_SECONDS) {
             composeTestRule.onNodeWithContentDescription("Rest Time picker").performTouchInput {
                 swipeDown(startY = centerY, endY = centerY + 50)

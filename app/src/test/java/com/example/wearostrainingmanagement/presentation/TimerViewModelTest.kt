@@ -185,4 +185,23 @@ class TimerViewModelTest {
         testDispatcher.scheduler.advanceUntilIdle()
         assertEquals("00:01", viewModel.timerText.value)
     }
+
+    @Test
+    fun `final countdown only during the last seconds of a running rest`() = runTest {
+        viewModel.setPreviewState(ActivityPhase.REST, TimerState.RUNNING, 1, 11_000L)
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertEquals(false, viewModel.isFinalCountdown.value)
+
+        viewModel.setPreviewState(ActivityPhase.REST, TimerState.RUNNING, 1, 10_000L)
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertEquals(true, viewModel.isFinalCountdown.value)
+
+        viewModel.setPreviewState(ActivityPhase.REST, TimerState.PAUSED, 1, 5_000L)
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertEquals(false, viewModel.isFinalCountdown.value)
+
+        viewModel.setPreviewState(ActivityPhase.REST, TimerState.RUNNING, 1, 0L)
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertEquals(false, viewModel.isFinalCountdown.value)
+    }
 }

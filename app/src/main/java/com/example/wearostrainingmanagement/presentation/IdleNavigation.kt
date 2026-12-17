@@ -35,9 +35,9 @@ fun IdleNavigation(
 
     SwipeDismissableNavHost(navController = navController, startDestination = IdleRoutes.HOME) {
         composable(IdleRoutes.HOME) {
-            NumberPickerScreen(
-                onTimerStart = onTimerStart,
+            SetupPager(
                 setupState = setupState,
+                onTimerStart = onTimerStart,
                 musclesPage = {
                     MusclesPage(
                         state = muscleState,

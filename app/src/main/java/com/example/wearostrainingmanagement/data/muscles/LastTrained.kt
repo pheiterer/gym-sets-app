@@ -11,9 +11,20 @@ sealed interface LastTrained {
     data class DaysAgo(val days: Int) : LastTrained
     data class On(val date: LocalDate) : LastTrained
 
+    /** Traffic-light bucket used to color each group. */
+    val recency: Recency
+        get() = when (this) {
+            Today, Yesterday -> Recency.FRESH
+            is DaysAgo -> if (days <= FRESH_DAYS) Recency.FRESH else Recency.DUE
+            Never, is On -> Recency.OVERDUE
+        }
+
     companion object {
         /** Up to this many days we say "N days ago"; beyond it we show the date. */
         const val MAX_DAYS_AGO = 6
+
+        /** Trained within this many days counts as fresh. */
+        const val FRESH_DAYS = 3
 
         fun of(last: LocalDate?, today: LocalDate): LastTrained {
             if (last == null) return Never
@@ -28,3 +39,5 @@ sealed interface LastTrained {
         }
     }
 }
+
+enum class Recency { FRESH, DUE, OVERDUE }
