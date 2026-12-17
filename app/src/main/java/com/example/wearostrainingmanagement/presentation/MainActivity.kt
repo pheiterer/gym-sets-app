@@ -273,10 +273,6 @@ private fun InteractiveTimerAppScreen(
     totalSets: Int,
     progress: Float
 ) {
-    // Picker states are now managed within NumberPickerScreen.
-    // ViewModel initialization with defaults might need adjustment if not handled by NumberPickerScreen's defaults.
-    // For now, we assume NumberPickerScreen provides initial valid values before starting.
-
     Column( // Outer Column to switch between Pager UI and Active Timer UI
         modifier = Modifier.fillMaxSize(),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -284,7 +280,8 @@ private fun InteractiveTimerAppScreen(
     ) {
         when (activityPhase) {
             ActivityPhase.IDLE -> {
-                NumberPickerScreen(
+                IdleNavigation(
+                    muscleViewModel = viewModel(factory = MuscleViewModel.Factory),
                     onTimerStart = { sets, restTimeSec ->
                         val restMinutes = restTimeSec / 60
                         val restSeconds = restTimeSec % 60

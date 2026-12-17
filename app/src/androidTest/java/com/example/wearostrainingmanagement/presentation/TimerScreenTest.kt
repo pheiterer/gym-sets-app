@@ -1,5 +1,9 @@
 package com.example.wearostrainingmanagement.presentation
 
+import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -332,5 +336,29 @@ class TimerScreenTest {
 
         // Verify workout is completed
         composeTestRule.onNodeWithText("Workout Complete!").assertIsDisplayed()
+    }
+
+    @Test
+    fun testMarkAndUnmarkMuscleGroup() {
+        composeTestRule.waitForIdle()
+        // Muscles page sits to the right of Sets
+        composeTestRule.onRoot().performTouchInput { swipeRight() }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("Muscles").assertIsDisplayed()
+
+        composeTestRule.onNodeWithTag("Select muscles").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("Upper body").performClick()
+        composeTestRule.waitForIdle()
+
+        // Mark chest: it shows up as trained today
+        composeTestRule.onNodeWithTag("muscle_CHEST").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("muscle_CHEST").assertIsOn()
+
+        // Unmark it again so the test leaves no data behind
+        composeTestRule.onNodeWithTag("muscle_CHEST").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("muscle_CHEST").assertIsOff()
     }
 }
