@@ -9,8 +9,10 @@ import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumnScope
 import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
 import androidx.wear.compose.material3.CheckboxButton
-import androidx.wear.compose.material3.EdgeButton
-import androidx.wear.compose.material3.EdgeButtonSize
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.wear.compose.material3.Button
+import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.ListHeader
 import androidx.wear.compose.material3.ListSubHeader
 import androidx.wear.compose.material3.RadioButton
@@ -86,20 +88,21 @@ fun SecondaryMusclesScreen(
     onDone: () -> Unit,
 ) {
     val listState = rememberTransformingLazyColumnState()
-    ScreenScaffold(
-        scrollState = listState,
-        edgeButton = {
-            EdgeButton(
-                onClick = onDone,
-                modifier = Modifier.testTag("targets_done"),
-                buttonSize = EdgeButtonSize.Small
-            ) {
-                Text(stringResource(R.string.done))
-            }
-        }
-    ) { contentPadding ->
+    ScreenScaffold(scrollState = listState) { contentPadding ->
         TransformingLazyColumn(state = listState, contentPadding = contentPadding) {
             item { ListHeader { Text(stringResource(R.string.also_worked)) } }
+            // Done sits at the top: most blocks have no secondary muscle, so
+            // it should be one tap away instead of at the end of the list.
+            item {
+                Button(
+                    onClick = onDone,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("targets_done"),
+                    icon = { Icon(Icons.Filled.Check, contentDescription = null) },
+                    label = { Text(stringResource(R.string.done)) }
+                )
+            }
             item { ListSubHeader { Text(stringResource(R.string.optional)) } }
             secondaryOptions(state, primary, selected, onToggle)
         }

@@ -16,24 +16,26 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.semantics.SemanticsProperties
-import android.content.Context
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performScrollToNode
-import androidx.test.platform.app.InstrumentationRegistry
-import org.junit.After
-import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 
 class TimerScreenTest {
 
-    @get:Rule
+    // Outermost: the tests run against the installed app's own storage, so put
+    // the muscle history back only after the activity has closed (closing it
+    // mid-block records sets too).
+    @get:Rule(order = 0)
+    val muscleHistoryRule = RestoreMuscleHistoryRule()
+
+    @get:Rule(order = 1)
     val permissionRule = TestPermissionRule.grant()
 
-    @get:Rule
+    @get:Rule(order = 2)
     val composeTestRule = createAndroidComposeRule<MainActivity>()
 
     @Test
@@ -303,8 +305,7 @@ class TimerScreenTest {
         composeTestRule.waitForIdle()
         clickInList("main_BACK")
         clickInList("secondary_BICEPS")
-        composeTestRule.onNodeWithTag("targets_done").performClick()
-        composeTestRule.waitForIdle()
+        clickInList("targets_done")
 
         // Opened from the chip, so Done returns to setup without starting
         composeTestRule.onNodeWithText("Back +1").assertIsDisplayed()
@@ -321,8 +322,7 @@ class TimerScreenTest {
         composeTestRule.onNodeWithContentDescription("Start Timer").performClick()
         composeTestRule.waitForIdle()
         clickInList("main_CHEST")
-        composeTestRule.onNodeWithTag("targets_done").performClick()
-        composeTestRule.waitForIdle()
+        clickInList("targets_done")
     }
 
     private fun clickInList(tag: String) {
@@ -331,33 +331,6 @@ class TimerScreenTest {
         composeTestRule.waitForIdle()
     }
 
-    // The tests run against the installed app's own storage; put the user's
-    // muscle history back exactly as it was after every test.
-    private lateinit var savedHistory: Map<String, *>
-
-    private val historyPrefs
-        get() = InstrumentationRegistry.getInstrumentation().targetContext
-            .getSharedPreferences("muscle_history", Context.MODE_PRIVATE)
-
-    @Before
-    fun backUpMuscleHistory() {
-        savedHistory = historyPrefs.all
-    }
-
-    @After
-    fun restoreMuscleHistory() {
-        val editor = historyPrefs.edit().clear()
-        savedHistory.forEach { (key, value) ->
-            when (value) {
-                is String -> editor.putString(key, value)
-                is Long -> editor.putLong(key, value)
-                is Int -> editor.putInt(key, value)
-                is Boolean -> editor.putBoolean(key, value)
-                is Float -> editor.putFloat(key, value)
-            }
-        }
-        editor.commit()
-    }
 
     /**
      * Scrolls the picker described by [label] until it reports [target].
