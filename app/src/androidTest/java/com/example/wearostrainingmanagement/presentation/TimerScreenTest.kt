@@ -149,21 +149,7 @@ class TimerScreenTest {
         composeTestRule.waitForIdle()
 
         // Set rest time to 5 seconds
-        composeTestRule.onNodeWithContentDescription("Rest Time picker").performTouchInput {
-            swipeDown(startY = centerY, endY = centerY + 50)
-        }
-        composeTestRule.onNodeWithContentDescription("Rest Time picker").performTouchInput {
-            swipeDown(startY = centerY, endY = centerY + 50)
-        }
-        composeTestRule.onNodeWithContentDescription("Rest Time picker").performTouchInput {
-            swipeDown(startY = centerY, endY = centerY + 50)
-        }
-        composeTestRule.onNodeWithContentDescription("Rest Time picker").performTouchInput {
-            swipeDown(startY = centerY, endY = centerY + 50)
-        }
-        composeTestRule.onNodeWithContentDescription("Rest Time picker").performTouchInput {
-            swipeDown(startY = centerY, endY = centerY + 50)
-        }
+        selectRestTimeSeconds(5)
         composeTestRule.waitForIdle()
 
         // Start the timer
@@ -207,21 +193,7 @@ class TimerScreenTest {
         composeTestRule.waitForIdle()
 
         // Set rest time to 5 seconds
-        composeTestRule.onNodeWithContentDescription("Rest Time picker").performTouchInput {
-            swipeDown(startY = centerY, endY = centerY + 50)
-        }
-        composeTestRule.onNodeWithContentDescription("Rest Time picker").performTouchInput {
-            swipeDown(startY = centerY, endY = centerY + 50)
-        }
-        composeTestRule.onNodeWithContentDescription("Rest Time picker").performTouchInput {
-            swipeDown(startY = centerY, endY = centerY + 50)
-        }
-        composeTestRule.onNodeWithContentDescription("Rest Time picker").performTouchInput {
-            swipeDown(startY = centerY, endY = centerY + 50)
-        }
-        composeTestRule.onNodeWithContentDescription("Rest Time picker").performTouchInput {
-            swipeDown(startY = centerY, endY = centerY + 50)
-        }
+        selectRestTimeSeconds(5)
         composeTestRule.waitForIdle()
 
         // Start the timer
@@ -260,21 +232,7 @@ class TimerScreenTest {
         composeTestRule.waitForIdle()
 
         // Set rest time to 5 seconds
-        composeTestRule.onNodeWithContentDescription("Rest Time picker").performTouchInput {
-            swipeDown(startY = centerY, endY = centerY + 50)
-        }
-        composeTestRule.onNodeWithContentDescription("Rest Time picker").performTouchInput {
-            swipeDown(startY = centerY, endY = centerY + 50)
-        }
-        composeTestRule.onNodeWithContentDescription("Rest Time picker").performTouchInput {
-            swipeDown(startY = centerY, endY = centerY + 50)
-        }
-        composeTestRule.onNodeWithContentDescription("Rest Time picker").performTouchInput {
-            swipeDown(startY = centerY, endY = centerY + 50)
-        }
-        composeTestRule.onNodeWithContentDescription("Rest Time picker").performTouchInput {
-            swipeDown(startY = centerY, endY = centerY + 50)
-        }
+        selectRestTimeSeconds(5)
         composeTestRule.waitForIdle()
 
         // Start the timer
@@ -332,5 +290,22 @@ class TimerScreenTest {
 
         // Verify workout is completed
         composeTestRule.onNodeWithText("Workout Complete!").assertIsDisplayed()
+    }
+
+    /**
+     * Scrolls the rest picker from its default ([DEFAULT_REST_SECONDS]) down to [seconds].
+     * Each swipe moves the picker one 5-second step.
+     */
+    private fun selectRestTimeSeconds(seconds: Int) {
+        repeat((DEFAULT_REST_SECONDS - seconds) / REST_STEP_SECONDS) {
+            composeTestRule.onNodeWithContentDescription("Rest Time picker").performTouchInput {
+                swipeDown(startY = centerY, endY = centerY + 50)
+            }
+        }
+    }
+
+    private companion object {
+        const val DEFAULT_REST_SECONDS = 60
+        const val REST_STEP_SECONDS = 5
     }
 }
