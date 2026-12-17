@@ -21,6 +21,9 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -323,8 +326,15 @@ private fun InteractiveTimerAppScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     if (timerState == TimerState.RUNNING) {
+                        // The timer ticks once per second; animate between ticks so the
+                        // ring stays smooth without waking the CPU 10x per second.
+                        val animatedProgress by animateFloatAsState(
+                            targetValue = progress,
+                            animationSpec = tween(durationMillis = 1000, easing = LinearEasing),
+                            label = "restProgress"
+                        )
                         CircularProgressIndicator(
-                            progress = progress,
+                            progress = animatedProgress,
                             modifier = Modifier.fillMaxSize(),
                             strokeWidth = 4.dp,
                             indicatorColor = MaterialTheme.colors.primary, // Cor principal do tema (ideal para destaque)

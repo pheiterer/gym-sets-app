@@ -10,17 +10,17 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.wearostrainingmanagement.service.TimerService
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.time.LocalTime
-import java.time.format.DateTimeFormatter
 
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -80,21 +80,30 @@ class TimerViewModel : ViewModel() {
         }
     }
 
-    private fun observeTimer() {
-        timerService?.remainingTimeMillis
-            ?.onEach { _remainingTimeMillis.value = it }
-            ?.launchIn(viewModelScope)
+    private var serviceObserverJobs: List<Job> = emptyList()
 
-        timerService?.isTimerRunning
-            ?.onEach { isRunning ->
+    private fun observeTimer() {
+        // Cancel collectors from a previous connection so they don't pile up.
+        serviceObserverJobs.forEach { it.cancel() }
+        val service = timerService ?: return
+        serviceObserverJobs = listOf(
+            service.remainingTimeMillis
+                .onEach { _remainingTimeMillis.value = it }
+                .launchIn(viewModelScope),
+            observeRunningState(service)
+        )
+    }
+
+    private fun observeRunningState(service: TimerService): Job =
+        service.isTimerRunning
+            .onEach { isRunning ->
                 _timerState.value = if (isRunning) TimerState.RUNNING else TimerState.PAUSED
                 // Clear notification when app is in foreground and timer is not running
                 if (!isRunning && _activityPhase.value == ActivityPhase.IDLE) {
-                    timerService?.clearNotification()
+                    service.clearNotification()
                 }
             }
-            ?.launchIn(viewModelScope)
-    }
+            .launchIn(viewModelScope)
 
     // Core timer states
     private val _remainingTimeMillis = MutableStateFlow(0L)
@@ -108,7 +117,7 @@ class TimerViewModel : ViewModel() {
     private val _currentSet = MutableStateFlow(1)
     val currentSet = _currentSet.asStateFlow()
 
-    private val _restTimeMillis = MutableStateFlow(15000L) // Default 15 seconds rest
+    private val _restTimeMillis = MutableStateFlow(60_000L) // Default 60 seconds rest
     val totalRestTime = _restTimeMillis.asStateFlow()
 
     private val _activityPhase = MutableStateFlow(ActivityPhase.IDLE)
@@ -119,12 +128,9 @@ class TimerViewModel : ViewModel() {
         else (1f - (it.toFloat() / _restTimeMillis.value))
     }.stateIn(viewModelScope, SharingStarted.Eagerly, 0f)
 
-    private val formatter = DateTimeFormatter.ofPattern("mm:ss")
     val timerText = _remainingTimeMillis
-        .map { millis ->
-            val time = if (millis < 0L) 0L else millis
-            LocalTime.ofNanoOfDay(time * 1_000_000).format(formatter)
-        }
+        .map(TimerService::formatCountdown)
+        .distinctUntilChanged()
         .stateIn(
             viewModelScope,
             SharingStarted.Eagerly,

@@ -51,10 +51,10 @@ fun NumberPickerScreen(
 
     // Define ranges and initial values
     val setsRange = (1..20).toList()
-    val restTimeRange = (0..180 step 5).toList() // 10 seconds to 3 minutes
+    val restTimeRange = (0..180 step 5).toList() // 0 to 3 minutes, 5s steps
 
     val setsPickerState = rememberPickerState(initialNumberOfOptions = setsRange.size, initiallySelectedOption = setsRange.indexOf(3)) // Default 3 sets
-    val restPickerState = rememberPickerState(initialNumberOfOptions = restTimeRange.size, initiallySelectedOption = restTimeRange.indexOf(30)) // Default 30s
+    val restPickerState = rememberPickerState(initialNumberOfOptions = restTimeRange.size, initiallySelectedOption = restTimeRange.indexOf(60)) // Default 60s
 
     val selectedSets by remember { derivedStateOf { setsRange[setsPickerState.selectedOption] } }
     val selectedRestTime by remember { derivedStateOf { restTimeRange[restPickerState.selectedOption] } }

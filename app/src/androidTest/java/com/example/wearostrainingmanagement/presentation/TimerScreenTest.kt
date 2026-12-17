@@ -51,8 +51,8 @@ class TimerScreenTest {
         composeTestRule.onNodeWithText("Rest").assertIsDisplayed()
         // Default sets is 3, from the NumberPicker's initial state
         composeTestRule.onNodeWithText("Set: 1 / 3").assertIsDisplayed()
-        // Default rest time is 30s
-        composeTestRule.onNodeWithText("00:30").assertIsDisplayed()
+        // Default rest time is 60s
+        composeTestRule.onNodeWithText("01:00").assertIsDisplayed()
     }
 
     @Test
@@ -129,7 +129,7 @@ class TimerScreenTest {
         composeTestRule.waitForIdle()
 
         // Verify that the timer is reset to its initial value.
-        composeTestRule.onNodeWithText("00:30").assertIsDisplayed()
+        composeTestRule.onNodeWithText("01:00").assertIsDisplayed()
     }
 
     @Test

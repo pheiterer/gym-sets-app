@@ -170,4 +170,19 @@ class TimerViewModelTest {
         assertEquals(ActivityPhase.IDLE, viewModel.activityPhase.value)
         assertEquals(initialSet, viewModel.currentSet.value)
     }
+
+    @Test
+    fun `timerText rounds up partial seconds`() = runTest {
+        viewModel.setPreviewState(ActivityPhase.REST, TimerState.RUNNING, 1, 59_400L)
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertEquals("01:00", viewModel.timerText.value)
+
+        viewModel.setPreviewState(ActivityPhase.REST, TimerState.RUNNING, 1, 59_000L)
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertEquals("00:59", viewModel.timerText.value)
+
+        viewModel.setPreviewState(ActivityPhase.REST, TimerState.RUNNING, 1, 1L)
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertEquals("00:01", viewModel.timerText.value)
+    }
 }

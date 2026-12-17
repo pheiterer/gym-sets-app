@@ -11,6 +11,7 @@ import android.os.Binder
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
+import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
 import androidx.core.app.NotificationCompat
@@ -18,18 +19,52 @@ import com.example.wearostrainingmanagement.R
 import com.example.wearostrainingmanagement.presentation.MainActivity
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
-import java.time.LocalTime
-import java.time.format.DateTimeFormatter
 
 class TimerService : Service() {
 
     companion object {
         const val ACTION_TIMER_FINISH = "com.example.wearostrainingmanagement.TIMER_FINISH"
+
+        private const val TIMER_CHANNEL_ID = "timer_channel"
+        private const val COMPLETION_CHANNEL_ID = "completion_channel"
+        private const val TIMER_NOTIFICATION_ID = 1
+        private const val COMPLETION_NOTIFICATION_ID = 2
+        private const val TICK_MILLIS = 1000L
+
+        /** Formats a countdown as mm:ss, rounding up so the display changes exactly on each second. */
+        fun formatCountdown(millis: Long): String {
+            val totalSeconds = (millis.coerceAtLeast(0L) + 999L) / 1000L
+            return "%02d:%02d".format(totalSeconds / 60, totalSeconds % 60)
+        }
     }
 
     private val binder = TimerBinder()
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var wakeLock: PowerManager.WakeLock? = null
+
+    private val notificationManager by lazy { getSystemService(NotificationManager::class.java) }
+    private val contentIntent by lazy {
+        val activityIntent = Intent(this, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_NEW_TASK
+        }
+        PendingIntent.getActivity(
+            this,
+            0,
+            activityIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+    }
+
+    // Reused across ticks instead of rebuilding the whole notification every update.
+    private val timerNotificationBuilder by lazy {
+        NotificationCompat.Builder(this, TIMER_CHANNEL_ID)
+            .setContentTitle("Workout Timer")
+            .setSmallIcon(R.drawable.ic_fitness_center)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setSilent(true)
+            .setContentIntent(contentIntent)
+    }
 
     private val _remainingTimeMillis = MutableStateFlow(0L)
     val remainingTimeMillis = _remainingTimeMillis.asStateFlow()
@@ -38,6 +73,12 @@ class TimerService : Service() {
     val isTimerRunning = _isTimerRunning.asStateFlow()
 
     private var timerJob: Job? = null
+    private var deadlineElapsed = 0L
+
+    override fun onCreate() {
+        super.onCreate()
+        createNotificationChannels()
+    }
 
     override fun onBind(intent: Intent?): IBinder = binder
 
@@ -50,37 +91,52 @@ class TimerService : Service() {
     }
 
     fun startTimer(durationMillis: Long) {
+        timerJob?.cancel()
         _remainingTimeMillis.value = durationMillis
         _isTimerRunning.value = true
         acquireWakeLock()
-        timerJob?.cancel()
+        // Count down against the monotonic clock so the timer does not drift
+        // with coroutine scheduling delays.
+        deadlineElapsed = SystemClock.elapsedRealtime() + durationMillis
+        startForeground(TIMER_NOTIFICATION_ID, buildTimerNotification(durationMillis))
         timerJob = serviceScope.launch {
-            while (_remainingTimeMillis.value > 0 && _isTimerRunning.value) {
-                delay(100)
-                _remainingTimeMillis.value -= 100
-                updateNotification()
+            // delay() throws on cancellation, so the loop only ends when time is up.
+            while (true) {
+                val remaining = deadlineElapsed - SystemClock.elapsedRealtime()
+                if (remaining <= 0L) break
+                // Wake up only on whole-second boundaries (1 tick/s instead of 10).
+                val untilNextSecond = remaining % TICK_MILLIS
+                delay(if (untilNextSecond == 0L) TICK_MILLIS else untilNextSecond)
+                val now = (deadlineElapsed - SystemClock.elapsedRealtime()).coerceAtLeast(0L)
+                _remainingTimeMillis.value = now
+                if (now > 0L) updateNotification(now)
             }
-            if (_remainingTimeMillis.value <= 0) {
-                _isTimerRunning.value = false
-                // Trigger vibration when timer completes
-                triggerVibration()
-                // Show completion notification
-                showCompletionNotification()
-                // Send completion broadcast
-                val intent = Intent(ACTION_TIMER_FINISH)
-                intent.setPackage(packageName)
-                sendBroadcast(intent)
-            }
+            onTimerFinished()
         }
-        startForeground(1, createNotification())
+    }
+
+    private fun onTimerFinished() {
+        _remainingTimeMillis.value = 0L
+        _isTimerRunning.value = false
+        releaseWakeLock()
+        triggerVibration()
+        showCompletionNotification()
+        val intent = Intent(ACTION_TIMER_FINISH)
+        intent.setPackage(packageName)
+        sendBroadcast(intent)
     }
 
     fun pauseTimer() {
+        if (_isTimerRunning.value) {
+            // Keep the exact remaining time so resuming continues mid-second.
+            _remainingTimeMillis.value =
+                (deadlineElapsed - SystemClock.elapsedRealtime()).coerceAtLeast(0L)
+        }
         _isTimerRunning.value = false
         timerJob?.cancel()
         releaseWakeLock()
         // Remove the notification when timer is paused
-        stopForeground(true)
+        stopForeground(STOP_FOREGROUND_REMOVE)
         removeNotification()
     }
 
@@ -90,52 +146,30 @@ class TimerService : Service() {
         _remainingTimeMillis.value = 0
         releaseWakeLock()
         // Remove the notification when timer is stopped
-        stopForeground(true)
+        stopForeground(STOP_FOREGROUND_REMOVE)
         removeNotification()
     }
 
-    private fun createNotification(): Notification {
-        createNotificationChannel()
-        val formatter = DateTimeFormatter.ofPattern("mm:ss")
-        val timeText = LocalTime.ofNanoOfDay(_remainingTimeMillis.value * 1_000_000).format(formatter)
-
-        // Create intent to return to the main activity when tapped
-        val activityIntent = Intent(this, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP
-        }
-
-        val pendingIntent = PendingIntent.getActivity(
-            this,
-            0,
-            activityIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
-
-        return NotificationCompat.Builder(this, "timer_channel")
-            .setContentTitle("Workout Timer")
-            .setContentText("Rest time: $timeText")
-            .setSmallIcon(R.drawable.ic_fitness_center)
-            .setOngoing(true)
-            .setContentIntent(pendingIntent)
+    private fun buildTimerNotification(remainingMillis: Long): Notification =
+        timerNotificationBuilder
+            .setContentText("Rest time: ${formatCountdown(remainingMillis)}")
             .build()
+
+    private fun updateNotification(remainingMillis: Long) {
+        notificationManager.notify(TIMER_NOTIFICATION_ID, buildTimerNotification(remainingMillis))
     }
 
-    private fun updateNotification() {
-        val notificationManager = getSystemService(NotificationManager::class.java)
-        notificationManager.notify(1, createNotification())
-    }
-
-    private fun createNotificationChannel() {
+    private fun createNotificationChannels() {
         // Timer service channel (low priority)
         val timerChannel = NotificationChannel(
-            "timer_channel",
+            TIMER_CHANNEL_ID,
             "Timer Service",
             NotificationManager.IMPORTANCE_LOW
         )
-        
+
         // Completion notification channel (high priority)
         val completionChannel = NotificationChannel(
-            "completion_channel",
+            COMPLETION_CHANNEL_ID,
             "Rest Complete Notifications",
             NotificationManager.IMPORTANCE_HIGH
         ).apply {
@@ -143,52 +177,33 @@ class TimerService : Service() {
             enableVibration(true)
             vibrationPattern = longArrayOf(0, 500, 250, 500)
         }
-        
-        val notificationManager = getSystemService(NotificationManager::class.java)
+
         notificationManager.createNotificationChannel(timerChannel)
         notificationManager.createNotificationChannel(completionChannel)
     }
 
     private fun showCompletionNotification() {
-        createNotificationChannel() // Ensure both channels exist
-        val notificationManager = getSystemService(NotificationManager::class.java)
-        
-        // Create intent to return to the main activity when tapped
-        val activityIntent = Intent(this, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_NEW_TASK
-        }
-
-        val pendingIntent = PendingIntent.getActivity(
-            this,
-            0,
-            activityIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
-
-        val completionNotification = NotificationCompat.Builder(this, "completion_channel")
+        val completionNotification = NotificationCompat.Builder(this, COMPLETION_CHANNEL_ID)
             .setContentTitle(getString(R.string.rest_time_over))
             .setContentText(getString(R.string.time_for_next_set))
             .setSmallIcon(R.drawable.ic_fitness_center)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setAutoCancel(true) // Automatically remove when tapped
-            .setContentIntent(pendingIntent)
+            .setContentIntent(contentIntent)
             .setVibrate(longArrayOf(0, 500, 250, 500)) // Additional vibration pattern
             .build()
 
         // Stop the foreground service but show the completion notification
-        stopForeground(false) // Keep notification visible
-        notificationManager.notify(2, completionNotification) // Use different ID for completion notification
-        
+        stopForeground(STOP_FOREGROUND_DETACH) // Keep notification visible
+        notificationManager.notify(COMPLETION_NOTIFICATION_ID, completionNotification)
+
         // Remove the ongoing timer notification
-        notificationManager.cancel(1)
+        notificationManager.cancel(TIMER_NOTIFICATION_ID)
     }
 
     fun clearNotification() {
         removeNotification()
-        // Also remove completion notification if it exists
-        val notificationManager = getSystemService(NotificationManager::class.java)
-        notificationManager.cancel(2)
     }
 
     private fun triggerVibration() {
@@ -207,20 +222,22 @@ class TimerService : Service() {
     }
 
     private fun removeNotification() {
-        val notificationManager = getSystemService(NotificationManager::class.java)
-        notificationManager.cancel(1) // Timer notification
-        notificationManager.cancel(2) // Completion notification
+        notificationManager.cancel(TIMER_NOTIFICATION_ID)
+        notificationManager.cancel(COMPLETION_NOTIFICATION_ID)
     }
 
     private fun acquireWakeLock() {
-        val powerManager = getSystemService(POWER_SERVICE) as PowerManager
-        wakeLock = powerManager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "TimerService::Wakelock")
-        wakeLock?.acquire(10*60*1000L /*10 minutes*/)
+        // Reuse a single non-reference-counted lock so repeated starts don't
+        // stack up extra locks that stay held until they time out.
+        val lock = wakeLock ?: (getSystemService(POWER_SERVICE) as PowerManager)
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "TimerService::Wakelock")
+            .apply { setReferenceCounted(false) }
+            .also { wakeLock = it }
+        lock.acquire(10 * 60 * 1000L /*10 minutes*/)
     }
 
     private fun releaseWakeLock() {
-        wakeLock?.release()
-        wakeLock = null
+        wakeLock?.let { if (it.isHeld) it.release() }
     }
 
     override fun onDestroy() {
@@ -228,7 +245,7 @@ class TimerService : Service() {
         releaseWakeLock()
         // Ensure notification is removed when service is destroyed
         removeNotification()
-        stopForeground(true)
+        stopForeground(STOP_FOREGROUND_REMOVE)
         super.onDestroy()
     }
 }
