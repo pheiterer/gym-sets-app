@@ -1,6 +1,7 @@
 package com.example.wearostrainingmanagement.presentation
 
 import com.example.wearostrainingmanagement.data.muscles.BodyRegion
+import com.example.wearostrainingmanagement.data.muscles.DailyPlan
 import com.example.wearostrainingmanagement.data.muscles.FakeMuscleStore
 import com.example.wearostrainingmanagement.data.muscles.MuscleGroup
 import com.example.wearostrainingmanagement.data.muscles.MuscleHistory
@@ -13,6 +14,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -29,8 +31,10 @@ class MuscleViewModelTest {
     @After
     fun tearDown() = Dispatchers.resetMain()
 
-    private fun viewModel(initial: Map<MuscleGroup, MuscleHistory> = emptyMap()) =
-        MuscleViewModel(MuscleRepository(FakeMuscleStore(initial)) { today })
+    private fun viewModel(
+        initial: Map<MuscleGroup, MuscleHistory> = emptyMap(),
+        plan: DailyPlan? = null,
+    ) = MuscleViewModel(MuscleRepository(FakeMuscleStore(initial, plan)) { today })
 
     @Test
     fun `toggling marks groups for today`() {
@@ -104,5 +108,61 @@ class MuscleViewModelTest {
             listOf(MuscleGroup.CALVES, MuscleGroup.QUADS),
             viewModel(withNever).state.value.suggested
         )
+    }
+
+    @Test
+    fun `asks for a plan until one is saved for today`() {
+        val viewModel = viewModel(plan = DailyPlan(today.minusDays(1), listOf(MuscleGroup.BACK)))
+        assertTrue(viewModel.state.value.needsDailyPlan)
+        assertTrue(viewModel.state.value.plannedToday.isEmpty())
+
+        viewModel.planToday(emptyList())
+        assertFalse(viewModel.state.value.needsDailyPlan)
+
+        today = today.plusDays(1)
+        viewModel.refreshToday()
+        assertTrue(viewModel.state.value.needsDailyPlan)
+    }
+
+    @Test
+    fun `plan options put overdue muscles first, then due, then fresh`() {
+        val fresh = MuscleHistory().add(today.minusDays(1), 2)
+        val due = MuscleHistory().add(today.minusDays(5), 2)
+        val overdue = MuscleHistory().add(today.minusDays(20), 2)
+        val histories = MuscleGroup.entries.associateWith { fresh } + mapOf(
+            MuscleGroup.CALVES to due,
+            MuscleGroup.SHOULDERS to overdue,
+            MuscleGroup.QUADS to MuscleHistory(), // never trained
+        )
+
+        val options = viewModel(histories).state.value.planOptions
+
+        assertEquals(MuscleGroup.entries.size, options.size)
+        assertEquals(
+            listOf(MuscleGroup.QUADS, MuscleGroup.SHOULDERS, MuscleGroup.CALVES),
+            options.take(3)
+        )
+        assertEquals(MuscleGroup.CHEST, options[3]) // fresh ones keep their usual order
+    }
+
+    @Test
+    fun `the picker lists today's plan first instead of suggestions`() {
+        val viewModel = viewModel()
+        assertEquals(viewModel.state.value.suggested, viewModel.state.value.pickFirst)
+
+        viewModel.planToday(listOf(MuscleGroup.TRICEPS, MuscleGroup.CHEST))
+
+        assertEquals(listOf(MuscleGroup.TRICEPS, MuscleGroup.CHEST), viewModel.state.value.pickFirst)
+        assertEquals(listOf(MuscleGroup.TRICEPS, MuscleGroup.CHEST), viewModel.state.value.plannedToday)
+    }
+
+    @Test
+    fun `an empty or stale plan falls back to suggestions`() {
+        val stale = viewModel(plan = DailyPlan(today.minusDays(1), listOf(MuscleGroup.ABS))).state.value
+        assertEquals(stale.suggested, stale.pickFirst)
+
+        val skipped = viewModel(plan = DailyPlan(today, emptyList())).state.value
+        assertFalse(skipped.needsDailyPlan)
+        assertEquals(skipped.suggested, skipped.pickFirst)
     }
 }

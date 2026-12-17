@@ -5,11 +5,18 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
 
-class FakeMuscleStore(initial: Map<MuscleGroup, MuscleHistory> = emptyMap()) : MuscleStore {
+class FakeMuscleStore(
+    initial: Map<MuscleGroup, MuscleHistory> = emptyMap(),
+    var savedPlan: DailyPlan? = null,
+) : MuscleStore {
     val saved = initial.toMutableMap()
     override fun load() = saved.toMap()
     override fun save(group: MuscleGroup, history: MuscleHistory) {
         saved[group] = history
+    }
+    override fun loadPlan() = savedPlan
+    override fun savePlan(plan: DailyPlan) {
+        savedPlan = plan
     }
 }
 
@@ -44,5 +51,40 @@ class MuscleRepositoryTest {
 
         assertEquals(DayLog(today, 14), repository.histories.value[MuscleGroup.BACK]?.days?.single())
         assertEquals(DayLog(today, 3), repository.histories.value[MuscleGroup.BICEPS]?.days?.single())
+    }
+
+    @Test
+    fun `planning today saves the plan with today's date`() {
+        val store = FakeMuscleStore()
+        val repository = MuscleRepository(store) { today }
+
+        repository.planToday(listOf(MuscleGroup.BACK, MuscleGroup.BICEPS, MuscleGroup.BACK))
+
+        val expected = DailyPlan(today, listOf(MuscleGroup.BACK, MuscleGroup.BICEPS))
+        assertEquals(expected, store.savedPlan)
+        assertEquals(expected, repository.plan.value)
+    }
+
+    @Test
+    fun `the saved plan is loaded at start and replaced by a new one`() {
+        val yesterday = DailyPlan(today.minusDays(1), listOf(MuscleGroup.QUADS))
+        val repository = MuscleRepository(FakeMuscleStore(savedPlan = yesterday)) { today }
+        assertEquals(yesterday, repository.plan.value)
+
+        repository.planToday(emptyList())
+        assertEquals(DailyPlan(today, emptyList()), repository.plan.value)
+    }
+
+    @Test
+    fun `reload picks up changes made behind the repository`() {
+        val store = FakeMuscleStore()
+        val repository = MuscleRepository(store) { today }
+        store.savedPlan = DailyPlan(today, listOf(MuscleGroup.ABS))
+        store.saved[MuscleGroup.ABS] = MuscleHistory().add(today, 2)
+
+        repository.reload()
+
+        assertEquals(store.savedPlan, repository.plan.value)
+        assertEquals(store.saved, repository.histories.value)
     }
 }

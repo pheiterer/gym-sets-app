@@ -32,7 +32,10 @@ import androidx.wear.compose.material3.ListHeader
 import androidx.wear.compose.material3.ListSubHeader
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.ScreenScaffold
+import androidx.wear.compose.material3.SurfaceTransformation
 import androidx.wear.compose.material3.Text
+import androidx.wear.compose.material3.lazy.rememberTransformationSpec
+import androidx.wear.compose.material3.lazy.transformedHeight
 import com.example.wearostrainingmanagement.R
 import com.example.wearostrainingmanagement.data.muscles.BodyRegion
 import com.example.wearostrainingmanagement.data.muscles.BodySide
@@ -105,15 +108,24 @@ fun MusclesPage(state: MuscleUiState, onOpen: () -> Unit) {
 @Composable
 fun MuscleRegionsScreen(state: MuscleUiState, onRegionClick: (BodyRegion) -> Unit) {
     val listState = rememberTransformingLazyColumnState()
+    val spec = rememberTransformationSpec()
     ScreenScaffold(scrollState = listState) { contentPadding ->
         TransformingLazyColumn(state = listState, contentPadding = contentPadding) {
-            item { ListHeader { Text(stringResource(R.string.muscles)) } }
+            item {
+                ListHeader(
+                    modifier = Modifier.transformedHeight(this, spec),
+                    transformation = SurfaceTransformation(spec)
+                ) { Text(stringResource(R.string.muscles)) }
+            }
             BodyRegion.entries.forEach { region ->
                 item {
                     val count = state.trainedTodayIn(region)
                     Button(
                         onClick = { onRegionClick(region) },
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .transformedHeight(this, spec),
+                        transformation = SurfaceTransformation(spec),
                         colors = ButtonDefaults.filledTonalButtonColors(),
                         label = { Text(stringResource(region.label)) },
                         secondaryLabel = if (count > 0) {
@@ -134,13 +146,24 @@ fun MuscleGroupsScreen(
     onOpen: (MuscleGroup) -> Unit
 ) {
     val listState = rememberTransformingLazyColumnState()
+    val spec = rememberTransformationSpec()
     ScreenScaffold(scrollState = listState) { contentPadding ->
         TransformingLazyColumn(state = listState, contentPadding = contentPadding) {
-            item { ListHeader { Text(stringResource(region.label)) } }
+            item {
+                ListHeader(
+                    modifier = Modifier.transformedHeight(this, spec),
+                    transformation = SurfaceTransformation(spec)
+                ) { Text(stringResource(region.label)) }
+            }
             BodySide.entries.forEach { side ->
                 val groups = MuscleGroup.of(region, side)
                 if (groups.isEmpty()) return@forEach
-                item { ListSubHeader { Text(stringResource(side.label)) } }
+                item {
+                    ListSubHeader(
+                        modifier = Modifier.transformedHeight(this, spec),
+                        transformation = SurfaceTransformation(spec)
+                    ) { Text(stringResource(side.label)) }
+                }
                 groups.forEach { group ->
                     item {
                         val lastTrained = state.lastTrained(group)
@@ -149,7 +172,9 @@ fun MuscleGroupsScreen(
                             onClick = { onOpen(group) },
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .transformedHeight(this, spec)
                                 .testTag("muscle_${group.name}"),
+                            transformation = SurfaceTransformation(spec),
                             colors = if (trainedToday) ButtonDefaults.filledTonalButtonColors(
                                 containerColor = MaterialTheme.colorScheme.primaryContainer,
                                 contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -175,16 +200,28 @@ fun MuscleDetailScreen(
 ) {
     val history = state.historyOf(group)
     val listState = rememberTransformingLazyColumnState()
+    val spec = rememberTransformationSpec()
     ScreenScaffold(scrollState = listState) { contentPadding ->
-        TransformingLazyColumn(state = listState, contentPadding = contentPadding) {
-            item { ListHeader { Text(stringResource(group.label)) } }
+        TransformingLazyColumn(
+            state = listState,
+            contentPadding = contentPadding,
+            modifier = Modifier.testTag("muscle_detail_list")
+        ) {
+            item {
+                ListHeader(
+                    modifier = Modifier.transformedHeight(this, spec),
+                    transformation = SurfaceTransformation(spec)
+                ) { Text(stringResource(group.label)) }
+            }
             item {
                 CheckboxButton(
                     checked = history.isTrainedOn(state.today),
                     onCheckedChange = { onToggle() },
                     modifier = Modifier
                         .fillMaxWidth()
+                        .transformedHeight(this, spec)
                         .testTag("trained_today"),
+                    transformation = SurfaceTransformation(spec),
                     label = { Text(stringResource(R.string.trained_today)) }
                 )
             }
@@ -194,16 +231,26 @@ fun MuscleDetailScreen(
                         R.string.this_week,
                         setsText(state.weeklyHalfSets(group))
                     ),
-                    modifier = Modifier.padding(vertical = 4.dp),
+                    modifier = transformingContent(spec)
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp),
+                    textAlign = TextAlign.Center,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            item { ListSubHeader { Text(stringResource(R.string.history)) } }
+            item {
+                ListSubHeader(
+                    modifier = Modifier.transformedHeight(this, spec),
+                    transformation = SurfaceTransformation(spec)
+                ) { Text(stringResource(R.string.history)) }
+            }
             if (history.days.isEmpty()) {
                 item {
                     Text(
                         text = stringResource(R.string.no_history),
+                        modifier = transformingContent(spec).fillMaxWidth(),
+                        textAlign = TextAlign.Center,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -212,9 +259,11 @@ fun MuscleDetailScreen(
             history.days.forEach { day ->
                 item(key = day.date.toEpochDay()) {
                     Row(
-                        modifier = Modifier
+                        modifier = transformingContent(spec)
                             .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                            .testTag("history_${day.date}")
+                            // Inset like the buttons' labels, so the circle doesn't clip the text.
+                            .padding(horizontal = 24.dp, vertical = 6.dp),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(

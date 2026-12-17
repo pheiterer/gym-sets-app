@@ -8,6 +8,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.wearostrainingmanagement.appContainer
 import com.example.wearostrainingmanagement.data.muscles.BodyRegion
+import com.example.wearostrainingmanagement.data.muscles.DailyPlan
 import com.example.wearostrainingmanagement.data.muscles.LastTrained
 import com.example.wearostrainingmanagement.data.muscles.MuscleGroup
 import com.example.wearostrainingmanagement.data.muscles.MuscleHistory
@@ -23,6 +24,7 @@ import java.time.LocalDate
 data class MuscleUiState(
     val today: LocalDate,
     val histories: Map<MuscleGroup, MuscleHistory>,
+    val plan: DailyPlan? = null,
 ) {
     fun historyOf(group: MuscleGroup): MuscleHistory = histories[group] ?: MuscleHistory()
 
@@ -44,7 +46,29 @@ data class MuscleUiState(
             .sortedBy { historyOf(it).last?.toEpochDay() ?: Long.MIN_VALUE }
             .take(MAX_SUGGESTIONS)
 
+    /** True until the user has answered today's "what will you train" screen. */
+    val needsDailyPlan: Boolean get() = plan?.isFor(today) != true
+
+    /** Muscles chosen for today, in the order they were picked. */
+    val plannedToday: List<MuscleGroup>
+        get() = plan?.takeIf { it.isFor(today) }?.muscles.orEmpty()
+
+    /**
+     * Muscles shown first in the main-muscle picker: today's plan when there
+     * is one, otherwise the longest-waiting suggestions.
+     */
+    val pickFirst: List<MuscleGroup>
+        get() = plannedToday.ifEmpty { suggested }
+
+    /** Options for the daily plan: overdue first, then due, then fresh; longest waiting first. */
+    val planOptions: List<MuscleGroup>
+        get() = MuscleGroup.entries.sortedWith(
+            compareBy<MuscleGroup> { RECENCY_ORDER.indexOf(lastTrained(it).recency) }
+                .thenBy { historyOf(it).last?.toEpochDay() ?: Long.MIN_VALUE }
+        )
+
     companion object {
+        private val RECENCY_ORDER = listOf(Recency.OVERDUE, Recency.DUE, Recency.FRESH)
         const val VOLUME_DAYS = 7
         const val MAX_SUGGESTIONS = 2
     }
@@ -55,16 +79,22 @@ class MuscleViewModel(private val repository: MuscleRepository) : ViewModel() {
     private val today = MutableStateFlow(repository.today())
 
     val state: StateFlow<MuscleUiState> =
-        combine(today, repository.histories, ::MuscleUiState)
+        combine(today, repository.histories, repository.plan, ::MuscleUiState)
             .stateIn(
                 viewModelScope,
                 SharingStarted.Eagerly,
-                MuscleUiState(today.value, repository.histories.value)
+                MuscleUiState(today.value, repository.histories.value, repository.plan.value)
             )
 
     /** Picks up a new day if the app stayed open past midnight. */
     fun refreshToday() {
         today.value = repository.today()
+    }
+
+    /** Saves today's plan; an empty list means "nothing planned", and stops asking today. */
+    fun planToday(muscles: List<MuscleGroup>) {
+        refreshToday()
+        repository.planToday(muscles)
     }
 
     fun toggle(group: MuscleGroup) {

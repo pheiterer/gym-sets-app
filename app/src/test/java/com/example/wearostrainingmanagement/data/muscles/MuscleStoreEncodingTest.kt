@@ -29,4 +29,21 @@ class MuscleStoreEncodingTest {
         assertEquals(MuscleHistory(), SharedPrefsMuscleStore.decode(null))
         assertEquals(MuscleHistory(), SharedPrefsMuscleStore.decode(""))
     }
+
+    @Test
+    fun `plan muscles survive an encode and decode round trip`() {
+        val muscles = listOf(MuscleGroup.LOWER_BACK, MuscleGroup.CHEST)
+        val encoded = SharedPrefsMuscleStore.encodePlanMuscles(muscles)
+        assertEquals(muscles, SharedPrefsMuscleStore.decodePlanMuscles(encoded))
+    }
+
+    @Test
+    fun `decoding a plan drops unknown and repeated names`() {
+        assertEquals(
+            listOf(MuscleGroup.BACK, MuscleGroup.ABS),
+            SharedPrefsMuscleStore.decodePlanMuscles("BACK,NECK,ABS,BACK")
+        )
+        assertEquals(emptyList<MuscleGroup>(), SharedPrefsMuscleStore.decodePlanMuscles(""))
+        assertEquals(emptyList<MuscleGroup>(), SharedPrefsMuscleStore.decodePlanMuscles(null))
+    }
 }
