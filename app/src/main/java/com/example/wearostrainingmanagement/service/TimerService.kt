@@ -30,6 +30,9 @@ class TimerService : Service() {
         private const val TIMER_NOTIFICATION_ID = 1
         private const val COMPLETION_NOTIFICATION_ID = 2
         private const val TICK_MILLIS = 1000L
+        private const val FINAL_PULSE_MILLIS = 3_000L
+        private const val FINAL_PULSE_DURATION_MILLIS = 60L
+        private const val FINISH_VIBRATION_MILLIS = 500L
 
         /** Formats a countdown as mm:ss, rounding up so the display changes exactly on each second. */
         fun formatCountdown(millis: Long): String {
@@ -109,7 +112,11 @@ class TimerService : Service() {
                 delay(if (untilNextSecond == 0L) TICK_MILLIS else untilNextSecond)
                 val now = (deadlineElapsed - SystemClock.elapsedRealtime()).coerceAtLeast(0L)
                 _remainingTimeMillis.value = now
-                if (now > 0L) updateNotification(now)
+                if (now > 0L) {
+                    updateNotification(now)
+                    // Short pulses on the last seconds so the user feels the rest ending.
+                    if (now <= FINAL_PULSE_MILLIS) triggerVibration(FINAL_PULSE_DURATION_MILLIS)
+                }
             }
             onTimerFinished()
         }
@@ -206,15 +213,15 @@ class TimerService : Service() {
         removeNotification()
     }
 
-    private fun triggerVibration() {
+    private fun triggerVibration(durationMillis: Long = FINISH_VIBRATION_MILLIS) {
         try {
             val vibrator = getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                val vibrationEffect = VibrationEffect.createOneShot(500, VibrationEffect.DEFAULT_AMPLITUDE)
+                val vibrationEffect = VibrationEffect.createOneShot(durationMillis, VibrationEffect.DEFAULT_AMPLITUDE)
                 vibrator.vibrate(vibrationEffect)
             } else {
                 @Suppress("DEPRECATION")
-                vibrator.vibrate(500)
+                vibrator.vibrate(durationMillis)
             }
         } catch (e: Exception) {
             // Handle any vibration errors gracefully

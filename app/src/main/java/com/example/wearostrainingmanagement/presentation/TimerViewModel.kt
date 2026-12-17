@@ -14,6 +14,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
@@ -128,6 +129,11 @@ class TimerViewModel : ViewModel() {
         else (1f - (it.toFloat() / _restTimeMillis.value))
     }.stateIn(viewModelScope, SharingStarted.Eagerly, 0f)
 
+    /** True during the last seconds of a running rest, to warn the user it's almost over. */
+    val isFinalCountdown = combine(_remainingTimeMillis, _timerState) { millis, state ->
+        state == TimerState.RUNNING && millis in 1..FINAL_COUNTDOWN_MILLIS
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
     val timerText = _remainingTimeMillis
         .map(TimerService::formatCountdown)
         .distinctUntilChanged()
@@ -236,5 +242,9 @@ class TimerViewModel : ViewModel() {
         _timerState.value = state
         _currentSet.value = sets
         _remainingTimeMillis.value = time
+    }
+
+    companion object {
+        const val FINAL_COUNTDOWN_MILLIS = 10_000L
     }
 }

@@ -34,4 +34,18 @@ class LastTrainedTest {
         val newYear = LocalDate.of(2027, 1, 2)
         assertEquals(LastTrained.DaysAgo(3), LastTrained.of(LocalDate.of(2026, 12, 30), newYear))
     }
+
+    @Test
+    fun `colors groups by how recently they were trained`() {
+        fun recency(daysAgo: Long?) =
+            LastTrained.of(daysAgo?.let { today.minusDays(it) }, today).recency
+
+        assertEquals(Recency.FRESH, recency(0))
+        assertEquals(Recency.FRESH, recency(1))
+        assertEquals(Recency.FRESH, recency(3))
+        assertEquals(Recency.DUE, recency(4))
+        assertEquals(Recency.DUE, recency(6))
+        assertEquals(Recency.OVERDUE, recency(7))
+        assertEquals(Recency.OVERDUE, recency(null))
+    }
 }
