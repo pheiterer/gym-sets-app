@@ -53,6 +53,9 @@
     <string name="optional">Optional</string>
     <string name="done">Done</string>
     <string name="suggested">Suggested</string>
+    <string name="planned_today">Planned today</string>
+    <string name="train_today">Training today?</string>
+    <string name="skip_today">Skip</string>
     <string name="suggested_today">Today: %1$s</string>
     <string name="trained_today">Trained today</string>
     <string name="this_week">This week: %1$s</string>

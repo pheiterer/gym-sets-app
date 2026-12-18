@@ -1,8 +1,8 @@
 package com.example.wearostrainingmanagement.presentation
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.wear.compose.navigation.SwipeDismissableNavHost
 import androidx.wear.compose.navigation.composable
@@ -14,6 +14,7 @@ import com.example.wearostrainingmanagement.data.muscles.MuscleTargets
 /** Routes of the setup flow shown before a block starts. */
 private object IdleRoutes {
     const val HOME = "home"
+    const val DAILY_PLAN = "plan"
     const val TARGET_MAIN = "target"
     const val TARGET_SECONDARY = "target/secondary"
     const val MUSCLE_REGIONS = "muscles"
@@ -24,8 +25,8 @@ private object IdleRoutes {
 }
 
 /**
- * Setup flow: the Muscles | Setup pager, choosing the block's muscles, and the
- * muscle history screens. Uses Wear's SwipeDismissableNavHost so swiping right
+ * Setup flow: the daily plan, the Muscles | Setup pager, choosing the block's
+ * muscles, and the muscle history screens. Uses Wear's SwipeDismissableNavHost so swiping right
  * goes back a level.
  */
 @Composable
@@ -38,7 +39,15 @@ fun IdleNavigation(
     val setupState = rememberWorkoutSetupState()
     val muscleState by muscleViewModel.state.collectAsStateWithLifecycle()
 
-    LaunchedEffect(Unit) { muscleViewModel.refreshToday() }
+    // First open of the day (or back to the app on a new day): ask what to train.
+    LifecycleResumeEffect(Unit) {
+        muscleViewModel.refreshToday()
+        val onPlan = navController.currentDestination?.route == IdleRoutes.DAILY_PLAN
+        if (muscleViewModel.state.value.needsDailyPlan && !onPlan) {
+            navController.navigate(IdleRoutes.DAILY_PLAN) { launchSingleTop = true }
+        }
+        onPauseOrDispose { }
+    }
 
     SwipeDismissableNavHost(navController = navController, startDestination = IdleRoutes.HOME) {
         composable(IdleRoutes.HOME) {
@@ -57,6 +66,15 @@ fun IdleNavigation(
                             navController.navigate(IdleRoutes.MUSCLE_REGIONS)
                         }
                     )
+                }
+            )
+        }
+        composable(IdleRoutes.DAILY_PLAN) {
+            DailyPlanScreen(
+                state = muscleState,
+                onDone = { muscles ->
+                    muscleViewModel.planToday(muscles)
+                    navController.popBackStack(IdleRoutes.HOME, inclusive = false)
                 }
             )
         }

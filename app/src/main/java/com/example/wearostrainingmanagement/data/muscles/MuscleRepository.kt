@@ -17,7 +17,25 @@ class MuscleRepository(
     private val _histories = MutableStateFlow(store.load())
     val histories: StateFlow<Map<MuscleGroup, MuscleHistory>> = _histories.asStateFlow()
 
+    private val _plan = MutableStateFlow(store.loadPlan())
+
+    /** The last saved daily plan; check [DailyPlan.isFor] before using it. */
+    val plan: StateFlow<DailyPlan?> = _plan.asStateFlow()
+
     fun today(): LocalDate = clock()
+
+    /** Saves the muscles planned for today, replacing any earlier plan. */
+    fun planToday(muscles: List<MuscleGroup>) {
+        val plan = DailyPlan(clock(), muscles.distinct())
+        store.savePlan(plan)
+        _plan.value = plan
+    }
+
+    /** Reads storage again; for tests that rewrite it behind the repository. */
+    internal fun reload() {
+        _histories.value = store.load()
+        _plan.value = store.loadPlan()
+    }
 
     fun toggle(group: MuscleGroup) = update(group) { it.toggle(clock()) }
 

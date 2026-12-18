@@ -3,22 +3,44 @@ package com.example.wearostrainingmanagement.presentation
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.test.platform.app.InstrumentationRegistry
+import com.example.wearostrainingmanagement.appContainer
+import com.example.wearostrainingmanagement.data.muscles.DailyPlan
+import com.example.wearostrainingmanagement.data.muscles.SharedPrefsMuscleStore
 import org.junit.rules.ExternalResource
+import java.time.LocalDate
 
 /**
- * Snapshots the app's muscle history before a test and writes it back after,
- * so UI tests can run on a real watch without touching the user's data.
+ * Snapshots the app's muscle history and daily plan before a test and writes
+ * them back after, so UI tests can run on a real watch without touching the
+ * user's data.
+ *
+ * By default it also saves an empty plan for today, so the daily "what will you
+ * train" screen stays out of the way. Pass [answerTodaysPlan] = false to test it.
  */
-class RestoreMuscleHistoryRule : ExternalResource() {
+class RestoreMuscleHistoryRule(
+    private val answerTodaysPlan: Boolean = true,
+) : ExternalResource() {
 
     private lateinit var saved: Map<String, *>
 
-    private val prefs: SharedPreferences
+    private val context: Context
         get() = InstrumentationRegistry.getInstrumentation().targetContext
-            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    private val prefs: SharedPreferences
+        get() = context.getSharedPreferences(SharedPrefsMuscleStore.PREFS_NAME, Context.MODE_PRIVATE)
 
     override fun before() {
         saved = prefs.all
+        val store = SharedPrefsMuscleStore(context)
+        if (answerTodaysPlan) {
+            store.savePlan(DailyPlan(LocalDate.now(), emptyList()))
+        } else {
+            prefs.edit()
+                .remove(SharedPrefsMuscleStore.PLAN_DATE_KEY)
+                .remove(SharedPrefsMuscleStore.PLAN_MUSCLES_KEY)
+                .commit()
+        }
+        reloadRepository()
     }
 
     override fun after() {
@@ -33,9 +55,13 @@ class RestoreMuscleHistoryRule : ExternalResource() {
             }
         }
         editor.commit()
+        reloadRepository()
     }
 
-    private companion object {
-        const val PREFS_NAME = "muscle_history"
+    /** The repository outlives each test in this process; make it see the rewritten prefs. */
+    private fun reloadRepository() {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            context.appContainer.muscleRepository.reload()
+        }
     }
 }
