@@ -1,192 +1,238 @@
-<h3 align="center"><img width="221" height="248" alt="imagem_2025-08-26_200224836 (1)" src="https://github.com/user-attachments/assets/470dd39b-c745-4811-a9c3-84958e1644d1" /></h3>
+<h3 align="center"><img width="160" alt="Ícone do Gym Sets" src="https://github.com/user-attachments/assets/470dd39b-c745-4811-a9c3-84958e1644d1" /></h3>
 
-<h1 align="center">Gym Sets - Wear OS Training Timer</h1>
+<h1 align="center">Gym Sets</h1>
 
 <p align="center">
+  <b>Timer de séries e descanso para Wear OS, que também lembra quais músculos você treinou e quando.</b>
+</p>
+
+<p align="center">
+  <a href="#-como-funciona">Como funciona</a> •
   <a href="#-funcionalidades">Funcionalidades</a> •
   <a href="#-instalação">Instalação</a> •
-  <a href="#%EF%B8%8F-arquitetura-do-projeto">Arquitetura do Projeto</a> •
-  <a href="#-testes">Testes</a> •
-  <a href="#-funcionalidades">Funcionalidades</a>
-</p>      
+  <a href="#%EF%B8%8F-arquitetura">Arquitetura</a> •
+  <a href="#-testes">Testes</a>
+</p>
 
+<p align="center">
+  <img src="docs/media/daily-plan.gif" width="240" alt="Escolhendo os músculos do dia" />
+  &nbsp;
+  <img src="docs/media/start-workout.gif" width="240" alt="Escolhendo o músculo do bloco e iniciando o timer" />
+  &nbsp;
+  <img src="docs/media/rest-timer.gif" width="240" alt="Contagem do descanso entre séries" />
+</p>
 
-Um aplicativo Wear OS intuitivo e eficiente para gerenciamento de intervalos de descanso durante treinos. Desenvolvido especialmente para smartwatches, oferece uma experiência otimizada para acompanhar suas séries de exercícios.
+Gym Sets roda direto no relógio. Você escolhe quantas séries vai fazer e quanto tempo quer descansar, aperta play e o relógio conta o descanso, vibra quando é hora da próxima série e avança o contador sozinho. Cada bloco fica registrado no músculo que você treinou, então o app sabe o que está em dia e o que ficou para trás, e sugere isso na hora de montar o treino seguinte.
+
+Tudo fica salvo no relógio. Não precisa de celular, conta ou internet.
+
+## 🏋️ Como funciona
+
+### 1. Plano do dia
+
+Na primeira vez que você abre o app no dia, ele pergunta **"Training today?"**. A lista começa pelos músculos treinados há mais tempo, e cada um tem uma bolinha colorida:
+
+| Cor | Significado |
+| --- | --- |
+| 🟢 Verde | treinado nos últimos 3 dias |
+| 🟠 Laranja | de 4 a 6 dias atrás |
+| 🔴 Vermelho | 7 dias ou mais, ou nunca treinado |
+
+Marque o que vai treinar e toque em **Done**. Se for dia de descanso, toque em **Skip** e o app não pergunta de novo até amanhã.
+
+<p align="center">
+  <img src="docs/media/daily-plan.png" width="220" alt="Tela Training today?" />
+  &nbsp;
+  <img src="docs/media/daily-plan.gif" width="220" alt="Marcando Chest, Shoulders e Triceps" />
+</p>
+
+### 2. Músculo do bloco
+
+Um bloco é uma sequência de séries do mesmo exercício. Antes de começar, o app pede o **músculo principal** (o botão fica âmbar até você escolher). Os músculos planejados para hoje aparecem primeiro, então normalmente basta um toque.
+
+Depois vêm os **músculos secundários**, que são opcionais. Eles contam como meia série cada. Um supino, por exemplo, pode ter Chest como principal e Shoulders como secundário.
+
+<p align="center">
+  <img src="docs/media/setup.png" width="200" alt="Botão Choose muscle em âmbar" />
+  &nbsp;
+  <img src="docs/media/main-muscle.png" width="200" alt="Lista de músculo principal com os planejados primeiro" />
+  &nbsp;
+  <img src="docs/media/secondary-muscles.png" width="200" alt="Lista de músculos secundários" />
+</p>
+
+### 3. Séries e descanso
+
+Gire os dois seletores para escolher as **séries** (1 a 20) e o **descanso** (0:00 a 3:00, de 5 em 5 segundos; o padrão é 3 séries de 1:00). Depois toque no play na borda da tela.
+
+<p align="center">
+  <img src="docs/media/setup-ready.png" width="220" alt="Chest +1, 3 séries, 0:10 de descanso" />
+  &nbsp;
+  <img src="docs/media/start-workout.gif" width="220" alt="Fluxo completo de configuração do bloco" />
+</p>
+
+### 4. Timer de descanso
+
+O anel em volta da tela mostra o tempo que falta. Nos **últimos 10 segundos** tudo fica âmbar, para você já se posicionar. Quando o tempo acaba, o relógio vibra e passa para a próxima série.
+
+- **Play/Pause:** botão da borda, ou dois toques em qualquer lugar da tela.
+- **Pular série:** ⏭ avança direto para a próxima.
+- **Reiniciar descanso:** ↻ aparece quando o timer está pausado.
+- **Parar:** ⏹ encerra o bloco. As séries que você já fez continuam registradas.
+
+O timer roda num serviço em primeiro plano, então continua contando com a tela apagada ou com outro app aberto. Quando o relógio entra em modo **always-on**, o app troca para uma tela preta e branca, sem animação, que gasta menos bateria.
+
+<p align="center">
+  <img src="docs/media/timer-running.png" width="200" alt="Timer rodando" />
+  &nbsp;
+  <img src="docs/media/timer-final-countdown.png" width="200" alt="Contagem final em âmbar" />
+  &nbsp;
+  <img src="docs/media/ambient.png" width="200" alt="Modo always-on" />
+</p>
+
+<p align="center">
+  <img src="docs/media/rest-timer.gif" width="240" alt="Descanso de 10 segundos terminando e passando para a série 2" />
+</p>
+
+### 5. Fim do bloco
+
+Ao terminar a última série, o bloco é salvo no histórico. Toque em **Start Again** para repetir o mesmo bloco (mesmos músculos, séries e descanso) ou em **Return to Start** para montar outro.
+
+<p align="center">
+  <img src="docs/media/workout-complete.png" width="220" alt="Workout Complete!" />
+</p>
+
+### 6. Histórico por músculo
+
+Na tela inicial, deslize para a direita para abrir a página **Muscles**: ela mostra o que você já treinou hoje e o que está pendente. Em **Select** os músculos aparecem por região (parte de cima e de baixo do corpo) e por lado (frente e costas). Ao abrir um músculo você vê o volume da semana e cada dia em que ele foi treinado. Também dá para marcar um treino manualmente, se você treinou sem o relógio.
+
+<p align="center">
+  <img src="docs/media/muscles-page.png" width="200" alt="Página Muscles" />
+  &nbsp;
+  <img src="docs/media/muscle-groups.png" width="200" alt="Grupos da parte superior" />
+  &nbsp;
+  <img src="docs/media/muscle-history.png" width="200" alt="Histórico do peito" />
+</p>
+
+<p align="center">
+  <img src="docs/media/muscle-history.gif" width="240" alt="Navegando até o histórico do peito" />
+</p>
 
 ## ✨ Funcionalidades
 
-### 🎯 Configuração de Treino
-- **Seletor de Séries:** Configure de 1 a 20 séries para seu treino
-- **Tempo de Descanso:** Ajuste o tempo de descanso de 0 a 3 minutos (intervalos de 5 segundos)
-- **Interface Intuitiva:** Navegação por páginas com indicadores visuais
-
-### ⏱️ Timer Avançado
-- **Timer Visual:** Barra de progresso circular mostrando o tempo restante
-- **Controles Completos:** Play, pause, stop e pular série
-- **Reset Rápido:** Botão para reiniciar o tempo de descanso atual
-- **Contador de Séries:** Visualização clara da série atual e total
-
-### 📱 Interface Otimizada para Wear OS
-- **Always-On Display:** Modo ambiente que mantém informações essenciais visíveis
-- **Controle por Toque:** Interface responsiva otimizada para telas pequenas
-- **Duplo Toque:** Funcionalidade para iniciar/pausar o timer
-- **Design Material:** Interface moderna seguindo as diretrizes do Material Design
-
-### 🔔 Feedback Tátil e Visual
-- **Vibração:** Notificação háptica quando o timer termina
-- **Notificações:** Sistema de notificações em segundo plano
-- **Estados Visuais:** Diferentes telas para cada fase do treino (configuração, descanso, concluído)
-
-### ⚡ Funcionalidades Avançadas
-- **Serviço em Background:** Timer continua funcionando mesmo quando o app não está em foco
-- **Controle de Permissões:** Gerenciamento inteligente de permissões necessárias
-- **Tela de Conclusão:** Interface dedicada ao final do treino com opções de reiniciar
+- **Timer de descanso** com anel de progresso, contagem final em âmbar e vibração ao terminar
+- **Séries e descanso configuráveis:** 1 a 20 séries, 0 a 3 minutos de descanso
+- **Controles completos:** play/pause (inclusive com dois toques), pular série, reiniciar descanso, parar
+- **Timer em segundo plano** com serviço em primeiro plano e notificação
+- **Modo always-on** de baixo consumo durante o descanso
+- **Plano do dia:** na primeira abertura, pergunta o que você vai treinar e sugere os músculos atrasados
+- **12 grupos musculares**, organizados por região e por lado do corpo
+- **Músculo principal e secundários** por bloco; secundários contam meia série
+- **Histórico por músculo:** volume da semana e todos os dias treinados
+- **Indicador de recência** (verde, laranja, vermelho) em todas as listas
+- **Interface Wear Material 3:** botão na borda da tela, listas que se adaptam à tela redonda, navegação por deslize
 
 ## 🚀 Instalação
 
 ### Pré-requisitos
-- Android Studio (versão mais recente)
-- SDK Android com suporte ao Wear OS
-- Dispositivo Wear OS ou emulador configurado
 
-### Passos de Instalação
+- Android Studio (versão recente) ou JDK 17 com o Android SDK
+- Relógio com Wear OS 3 ou mais recente (API 30+), ou um emulador Wear OS
 
-1. **Clone o repositório:**
+### Pelo Android Studio
+
+1. Clone o repositório:
    ```bash
    git clone https://github.com/pheiterer/gym-sets-app.git
    ```
+2. Abra a pasta no Android Studio e espere o Gradle sincronizar.
+3. Escolha um relógio ou emulador Wear OS e clique em **Run**.
 
-2. **Abra no Android Studio:**
-   - Abra o projeto na versão mais recente do Android Studio
-   - Aguarde a sincronização do Gradle
+### Pela linha de comando
 
-3. **Compile o projeto:**
-   - Clique em `Build > Make Project` ou use `Ctrl+F9`
-
-4. **Execute no Wear OS:**
-   - Selecione um dispositivo Wear OS ou emulador
-   - Clique no botão "Run" ou use `Shift+F10`
-
-### Configuração do Emulador
-Para testar sem um dispositivo físico:
-1. No AVD Manager, crie um novo dispositivo virtual
-2. Selecione um template de Wear OS
-3. Configure as especificações conforme necessário
-
-## 🏗️ Arquitetura do Projeto
-
-### Estrutura de Pastas
-```
-app/
-├── src/main/java/com/example/wearostrainingmanagement/
-│   ├── presentation/          # Interface do usuário
-│   │   ├── MainActivity.kt    # Activity principal
-│   │   ├── TimerViewModel.kt  # Lógica do timer
-│   │   ├── NumberPicker.kt    # Tela de configuração
-│   │   ├── ActivityPhase.kt   # Estados da aplicação
-│   │   └── TimerState.kt      # Estados do timer
-│   ├── service/              # Serviços em background
-│   │   └── TimerService.kt   # Serviço do timer
-│   └── theme/                # Tema da aplicação
-├── src/androidTest/          # Testes instrumentados
-└── src/test/                 # Testes unitários
+```bash
+./gradlew assembleDebug
 ```
 
-### Componentes Principais
+```bash
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
 
-#### 🎮 TimerViewModel
-- Gerencia o estado do timer e das séries
-- Controla a lógica de progressão entre séries
-- Implementa padrão MVVM com StateFlow/SharedFlow
+### Emulador
 
-#### 📱 MainActivity
-- Activity principal com suporte a Always-On Display
-- Gerencia diferentes telas do aplicativo
-- Implementa feedback háptico e visual
+No Device Manager, crie um dispositivo da categoria **Wear OS** (por exemplo *Wear OS Large Round*) com uma imagem de sistema Wear OS. As capturas deste README foram feitas no Wear OS 5 (API 34).
 
-#### 🔧 TimerService
-- Serviço foreground para timer em background
-- Gerencia notificações persistentes
-- Mantém o timer funcionando independente da UI
+## 🏗️ Arquitetura
 
-#### 🎯 NumberPicker
-- Interface de configuração com pickers rotativos
-- Navegação horizontal entre configurações
-- Validação de valores de entrada
+O app segue MVVM com Jetpack Compose. Os ViewModels expõem `StateFlow`, as telas só observam e enviam eventos, e o timer em si vive num serviço em primeiro plano.
+
+```
+app/src/main/java/com/example/wearostrainingmanagement/
+├── GymSetsApplication.kt         # Cria o AppContainer
+├── di/
+│   └── AppContainer.kt           # Dependências compartilhadas (MuscleRepository)
+├── data/muscles/
+│   ├── MuscleGroup.kt            # 12 grupos, com região e lado do corpo
+│   ├── MuscleHistory.kt          # Séries por dia de cada músculo
+│   ├── LastTrained.kt            # "Hoje", "3 dias atrás"... e a cor de recência
+│   ├── DailyPlan.kt              # Músculos planejados para o dia
+│   ├── MuscleRepository.kt       # Registra blocos, plano do dia e marcações manuais
+│   └── MuscleStore.kt            # Persistência em SharedPreferences
+├── presentation/
+│   ├── MainActivity.kt           # Activity, modo always-on e permissão de notificação
+│   ├── TimerViewModel.kt         # Estado do timer, séries e registro dos blocos
+│   ├── MuscleViewModel.kt        # Estado do histórico e do plano do dia
+│   ├── IdleNavigation.kt         # Navegação das telas antes do timer
+│   ├── SetupScreen.kt            # Seletores de séries/descanso e botão de início
+│   ├── DailyPlanScreen.kt        # "Training today?"
+│   ├── TargetScreens.kt          # Músculo principal e secundários
+│   ├── MuscleScreens.kt          # Página Muscles, regiões, grupos e histórico
+│   ├── TimerScreens.kt           # Timer, tela always-on e tela de conclusão
+│   └── theme/Theme.kt            # Tema Wear Material 3
+└── service/
+    └── TimerService.kt           # Serviço em primeiro plano: contagem, vibração e notificação
+```
 
 ## 🧪 Testes
 
-O projeto inclui testes abrangentes:
+**Unitários** (`app/src/test`):
+- `TimerViewModelTest`: contagem, pausa, pular série, reiniciar e registro dos blocos
+- `MuscleViewModelTest`, `MuscleRepositoryTest`, `MuscleHistoryTest`: plano do dia, histórico e volume semanal
+- `LastTrainedTest`, `MuscleStoreEncodingTest`: rótulos de recência e formato salvo
 
-### Testes Unitários (`TimerViewModelTest.kt`)
-- Validação da lógica do timer
-- Testes de transição de estados
-- Verificação de funcionalidades como skip e reset
+**Instrumentados** (`app/src/androidTest`):
+- `TimerScreenTest`: fluxo de ponta a ponta na interface
+- `DailyPlanTest`: plano do dia salvo e listado primeiro, e o Skip
+- `TimerServiceTest`: serviço do timer
+- `ListScrollTest`: rolagem das listas na tela redonda
 
-### Testes de Interface (`TimerScreenTest.kt`)
-- Testes end-to-end da interface
-- Validação de interações do usuário
-- Verificação de navegação entre telas
-
-### Executar Testes
 ```bash
-# Testes unitários
 ./gradlew test
+```
 
-# Testes instrumentados
+```bash
 ./gradlew connectedAndroidTest
 ```
 
-## 💡 Funcionalidades
+O GitHub Actions roda os testes unitários em todo pull request para a `master`.
 
-### Configuração Inicial
-1. **Abra o aplicativo** no seu smartwatch Wear OS
-2. **Configure as séries** usando o seletor rotativo (1-20 séries)
-3. **Deslize para a esquerda** para configurar o tempo de descanso
-4. **Ajuste o tempo** de 0 a 180 segundos em intervalos de 5s
-5. **Pressione Play** para iniciar o treino
+## 🔧 Tecnologias
 
-### Durante o Treino
-- **Play/Pause:** Toque no botão principal ou dê um duplo toque na tela
-- **Reset:** Reinicie o tempo de descanso atual
-- **Skip:** Pule para a próxima série
-- **Stop:** Termine o treino completamente
-
-### Modo Always-On
-- O aplicativo funciona no modo sempre ativo
-- Informações essenciais permanecem visíveis mesmo quando o punho está abaixado
-- Interface otimizada para economia de bateria
-
-## 🔧 Tecnologias Utilizadas
-
-- **Kotlin** - Linguagem principal
-- **Jetpack Compose** - Interface moderna e declarativa
-- **Wear Compose** - Componentes específicos para Wear OS
-- **ViewModel & StateFlow** - Arquitetura MVVM reativa
-- **Coroutines** - Programação assíncrona
-- **Foreground Service** - Timer em background
-- **Ambient Mode** - Always-on display
+- **Kotlin** e **Coroutines/Flow**
+- **Jetpack Compose** com **Wear Compose Material 3** e **Wear Compose Navigation**
+- **ViewModel** e **StateFlow** (MVVM)
+- **Foreground Service** para o timer em segundo plano
+- **AmbientLifecycleObserver** para o modo always-on
+- **SharedPreferences** para o histórico, salvo só no relógio
 
 ## 📄 Licença
 
-Este projeto está licenciado sob a Licença MIT - veja o arquivo [LICENSE](LICENSE) para detalhes.
+Distribuído sob a licença MIT. Veja [LICENSE](LICENSE).
 
 ## 🤝 Contribuindo
 
-Contribuições são bem-vindas! Para contribuir:
-
 1. Faça um fork do projeto
-2. Crie uma branch para sua feature (`git checkout -b feature/AmazingFeature`)
-3. Commit suas mudanças (`git commit -m 'Add some AmazingFeature'`)
-4. Push para a branch (`git push origin feature/AmazingFeature`)
-5. Abra um Pull Request
+2. Crie uma branch (`git checkout -b feature/minha-feature`)
+3. Faça commit das mudanças
+4. Abra um pull request
 
-## 📞 Suporte
-
-Se você encontrar algum problema ou tiver sugestões:
-- Abra uma [issue](https://github.com/pheiterer/gym-sets-app/issues)
-- Entre em contato através do GitHub
-
----
-
-**Desenvolvido para facilitar seus treinos! 💪**
+Encontrou um problema ou tem uma sugestão? Abra uma [issue](https://github.com/pheiterer/gym-sets-app/issues).
