@@ -205,6 +205,35 @@ class TimerScreenTest {
     }
 
     @Test
+    fun testWorkoutCompletionAndEndWorkout() {
+        composeTestRule.waitForIdle()
+        selectPickerValue("Sets picker", 1, ::parseSets)
+        composeTestRule.waitForIdle()
+        selectPickerValue("Rest Time picker", 5, ::parseRest)
+        composeTestRule.waitForIdle()
+
+        startBlock()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithContentDescription("Resume").performClick()
+
+        composeTestRule.waitUntil(timeoutMillis = 20000) {
+            composeTestRule
+                .onAllNodesWithText("Workout Complete!")
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+
+        // All three actions are on the completion screen.
+        composeTestRule.onNodeWithText("Start Again").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Return to Start").assertIsDisplayed()
+        composeTestRule.onNodeWithText("End Workout").assertIsDisplayed()
+
+        composeTestRule.onNodeWithText("End Workout").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Sets").assertIsDisplayed()
+    }
+
+    @Test
     fun testSetCounterIncrements() {
         composeTestRule.waitForIdle()
         // Set sets to 2

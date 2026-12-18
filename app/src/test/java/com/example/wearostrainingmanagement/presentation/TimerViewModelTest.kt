@@ -359,4 +359,62 @@ class TimerViewModelTest {
         testDispatcher.scheduler.advanceUntilIdle()
         assertEquals(2, vm.currentSet.value)
     }
+
+    private val sessionEvents = mutableListOf<String>()
+
+    private fun sessionViewModel() = TimerViewModel(
+        onBlockStarted = { sessionEvents += "started" },
+        onBlockEnded = { sessionEvents += "ended" },
+        onEndWorkout = { sessionEvents += "endWorkout" },
+    )
+
+    @Test
+    fun `starting a block tells the session`() = runTest {
+        val vm = sessionViewModel()
+        vm.startWorkout(0, 30, 2)
+        assertEquals(listOf("started"), sessionEvents)
+    }
+
+    @Test
+    fun `invalid block does not start a session`() = runTest {
+        sessionViewModel().startWorkout(0, 30, 0)
+        assertEquals(emptyList<String>(), sessionEvents)
+    }
+
+    @Test
+    fun `finishing all sets ends the block once`() = runTest {
+        val vm = sessionViewModel()
+        vm.startWorkout(0, 30, 1)
+        vm.skipSet()
+        // "Return to start" after completion is not a second block end.
+        vm.resetTimer()
+        assertEquals(listOf("started", "ended"), sessionEvents)
+    }
+
+    @Test
+    fun `stopping mid-block ends the block`() = runTest {
+        val vm = sessionViewModel()
+        vm.startWorkout(0, 30, 3)
+        vm.resetTimer()
+        assertEquals(listOf("started", "ended"), sessionEvents)
+    }
+
+    @Test
+    fun `end workout ends the session and returns to start`() = runTest {
+        val vm = sessionViewModel()
+        vm.startWorkout(0, 30, 1)
+        vm.skipSet()
+        vm.endWorkout()
+        assertEquals(listOf("started", "ended", "endWorkout"), sessionEvents)
+        assertEquals(ActivityPhase.IDLE, vm.activityPhase.value)
+    }
+
+    @Test
+    fun `heart rate comes from the session`() = runTest {
+        val bpm = kotlinx.coroutines.flow.MutableStateFlow<Int?>(null)
+        val vm = TimerViewModel(heartRateBpm = bpm)
+        assertEquals(null, vm.heartRateBpm.value)
+        bpm.value = 72
+        assertEquals(72, vm.heartRateBpm.value)
+    }
 }

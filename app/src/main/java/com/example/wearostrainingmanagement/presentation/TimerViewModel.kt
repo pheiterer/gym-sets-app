@@ -22,6 +22,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -43,6 +44,12 @@ class TimerViewModel(
     private val saveLastBlock: (LastBlock) -> Unit = {},
     private val lastBlock: () -> LastBlock? = { null },
     private val clock: () -> Long = System::currentTimeMillis,
+    /** Session hooks: a block started / ended, and the user ended the workout. */
+    private val onBlockStarted: () -> Unit = {},
+    private val onBlockEnded: () -> Unit = {},
+    private val onEndWorkout: () -> Unit = {},
+    /** Live heart rate, or null to hide it. */
+    val heartRateBpm: StateFlow<Int?> = MutableStateFlow(null),
 ) : ViewModel() {
 
     @SuppressLint("StaticFieldLeak") // Service is properly bound/unbound in lifecycle
@@ -191,6 +198,13 @@ class TimerViewModel(
         _remainingTimeMillis.update { newRestTimeMillis } // Use the validated parameter
         _timerState.update { TimerState.PAUSED }
         saveLastBlock(LastBlock(sets, newRestTimeMillis, targets))
+        onBlockStarted()
+    }
+
+    /** "End workout" on the completion screen: closes the session and goes back to start. */
+    fun endWorkout() {
+        onEndWorkout()
+        resetTimer()
     }
 
     /** Runs a button pressed on the tile, which opened the app with it. */
@@ -323,11 +337,13 @@ class TimerViewModel(
         _activityPhase.update { ActivityPhase.COMPLETED }
         _timerState.update { TimerState.RESET }
         _targets.value?.let { recordBlock(it, _totalSets.value) }
+        onBlockEnded()
     }
 
     private fun recordInterruptedBlock() {
         if (_activityPhase.value != ActivityPhase.REST) return
         _targets.value?.let { recordBlock(it, setsDone()) }
+        onBlockEnded()
     }
 
     /**
@@ -357,13 +373,17 @@ class TimerViewModel(
 
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {
-                val repository = this[APPLICATION_KEY]!!.appContainer.muscleRepository
-                val status = this[APPLICATION_KEY]!!.appContainer.workoutStatusRepository
+                val container = this[APPLICATION_KEY]!!.appContainer
+                val status = container.workoutStatusRepository
                 TimerViewModel(
-                    recordBlock = repository::recordBlock,
+                    recordBlock = container.muscleRepository::recordBlock,
                     publishStatus = status::publish,
                     saveLastBlock = status::saveLastBlock,
                     lastBlock = { status.lastBlock.value },
+                    onBlockStarted = container::onBlockStarted,
+                    onBlockEnded = container::onBlockEnded,
+                    onEndWorkout = container::endWorkout,
+                    heartRateBpm = container.heartRateBpm,
                 )
             }
         }

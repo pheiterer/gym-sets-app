@@ -27,6 +27,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.wear.ambient.AmbientLifecycleObserver
 import androidx.wear.compose.material3.AppScaffold
+import com.example.wearostrainingmanagement.health.HealthPermissions
 import com.example.wearostrainingmanagement.presentation.theme.GymSetsTheme
 import com.example.wearostrainingmanagement.service.TimerService
 import com.example.wearostrainingmanagement.tile.TileAction
@@ -96,10 +97,24 @@ class MainActivity : ComponentActivity() {
                 hasPermissions = isGranted
             }
 
+            // Notifications are required; heart rate and activity are optional:
+            // if denied, the timer works the same and BPM stays hidden.
+            val startupPermissionsLauncher = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.RequestMultiplePermissions()
+            ) { results ->
+                results[Manifest.permission.POST_NOTIFICATIONS]?.let { hasPermissions = it }
+            }
+
             LaunchedEffect(Unit) {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    requestPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                val wanted = buildList {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        add(Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                    addAll(HealthPermissions.all)
+                }.filter {
+                    ContextCompat.checkSelfPermission(context, it) != PackageManager.PERMISSION_GRANTED
                 }
+                if (wanted.isNotEmpty()) startupPermissionsLauncher.launch(wanted.toTypedArray())
             }
 
             GymSetsTheme {

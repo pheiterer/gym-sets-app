@@ -15,7 +15,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
@@ -29,6 +31,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -49,6 +53,11 @@ import androidx.wear.compose.material3.ProgressIndicatorDefaults
 import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.ButtonDefaults
+import androidx.wear.compose.material3.SurfaceTransformation
+import androidx.wear.compose.material3.lazy.rememberTransformationSpec
+import androidx.wear.compose.material3.lazy.transformedHeight
+import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
+import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
 import com.example.wearostrainingmanagement.R
 import com.example.wearostrainingmanagement.presentation.theme.OnWarningAmber
 import com.example.wearostrainingmanagement.presentation.theme.WarningAmber
@@ -92,7 +101,8 @@ internal fun TimerAppScreen(
                     sets = totalSets
                 )
             },
-            onReturnToStart = { timerViewModel.resetTimer() }
+            onReturnToStart = { timerViewModel.resetTimer() },
+            onEndWorkout = { timerViewModel.endWorkout() }
         )
     }
 }
@@ -130,6 +140,7 @@ private fun RestTimerScreen(timerViewModel: TimerViewModel) {
     val totalSets by timerViewModel.totalSets.collectAsStateWithLifecycle()
     val progress by timerViewModel.progress.collectAsStateWithLifecycle()
     val isFinalCountdown by timerViewModel.isFinalCountdown.collectAsStateWithLifecycle()
+    val heartRateBpm by timerViewModel.heartRateBpm.collectAsStateWithLifecycle()
 
     val isRunning = timerState == TimerState.RUNNING
     // The timer ticks once per second; animate between ticks so the ring stays smooth.
@@ -167,11 +178,18 @@ private fun RestTimerScreen(timerViewModel: TimerViewModel) {
                 modifier = Modifier.fillMaxWidth().padding(bottom = 28.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Text(
-                    text = stringResource(R.string.set_of, currentSet, totalSets),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = if (isFinalCountdown) WarningAmber else MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = stringResource(R.string.set_of, currentSet, totalSets),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (isFinalCountdown) WarningAmber else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    // Hidden until Health Services reports a value (or without the permission).
+                    heartRateBpm?.let { HeartRate(it) }
+                }
                 Text(
                     text = timerText,
                     fontSize = 46.sp,
@@ -221,6 +239,29 @@ private fun RestTimerScreen(timerViewModel: TimerViewModel) {
     }
 }
 
+/** Small "♥ 72" next to the set counter, sized like it so the layout doesn't move. */
+@Composable
+private fun HeartRate(bpm: Int) {
+    val description = stringResource(R.string.heart_rate_bpm, bpm)
+    Row(
+        modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = description },
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            imageVector = Icons.Default.Favorite,
+            contentDescription = null,
+            modifier = Modifier.size(12.dp),
+            tint = MaterialTheme.colorScheme.error
+        )
+        Spacer(modifier = Modifier.width(2.dp))
+        Text(
+            text = bpm.toString(),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
 @Composable
 private fun SmallActionButton(
     icon: ImageVector,
@@ -248,33 +289,52 @@ private fun SmallActionButton(
 @Composable
 fun WorkoutCompletedScreen(
     onStartAgain: () -> Unit,
-    onReturnToStart: () -> Unit
+    onReturnToStart: () -> Unit,
+    onEndWorkout: () -> Unit,
 ) {
-    ScreenScaffold { _ ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 24.dp),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text(
-                text = stringResource(R.string.workout_complete),
-                style = MaterialTheme.typography.titleMedium,
-                textAlign = TextAlign.Center
-            )
-            Spacer(modifier = Modifier.height(12.dp))
-            Button(
-                onClick = onStartAgain,
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text(stringResource(R.string.start_again)) }
-            )
-            Spacer(modifier = Modifier.height(6.dp))
-            FilledTonalButton(
-                onClick = onReturnToStart,
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text(stringResource(R.string.return_to_start)) }
-            )
+    // A list, so the three actions fit the round screen without clipping.
+    val listState = rememberTransformingLazyColumnState()
+    val spec = rememberTransformationSpec()
+    ScreenScaffold(
+        scrollState = listState,
+        edgeButton = {
+            EdgeButton(
+                onClick = onEndWorkout,
+                buttonSize = EdgeButtonSize.Medium,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.errorContainer,
+                    contentColor = MaterialTheme.colorScheme.onErrorContainer
+                )
+            ) {
+                Text(stringResource(R.string.end_workout))
+            }
+        }
+    ) { contentPadding ->
+        TransformingLazyColumn(state = listState, contentPadding = contentPadding) {
+            item {
+                Text(
+                    text = stringResource(R.string.workout_complete),
+                    style = MaterialTheme.typography.titleMedium,
+                    textAlign = TextAlign.Center,
+                    modifier = transformingContent(spec).fillMaxWidth()
+                )
+            }
+            item {
+                Button(
+                    onClick = onStartAgain,
+                    modifier = Modifier.fillMaxWidth().transformedHeight(this, spec),
+                    transformation = SurfaceTransformation(spec),
+                    label = { Text(stringResource(R.string.start_again)) }
+                )
+            }
+            item {
+                FilledTonalButton(
+                    onClick = onReturnToStart,
+                    modifier = Modifier.fillMaxWidth().transformedHeight(this, spec),
+                    transformation = SurfaceTransformation(spec),
+                    label = { Text(stringResource(R.string.return_to_start)) }
+                )
+            }
         }
     }
 }
