@@ -73,6 +73,12 @@ dependencies {
     implementation(libs.androidx.wear.tooling.preview)
     implementation(libs.core.splashscreen)
     implementation(libs.androidx.wear)
+    implementation(libs.wear.tiles)
+    implementation(libs.wear.protolayout)
+    implementation(libs.wear.protolayout.expression)
+    implementation(libs.wear.protolayout.material3)
+    implementation(libs.wear.complications.data.source)
+    implementation(libs.concurrent.futures)
     
     androidTestImplementation(platform(libs.compose.bom))
     androidTestImplementation(libs.ui.test.junit4)

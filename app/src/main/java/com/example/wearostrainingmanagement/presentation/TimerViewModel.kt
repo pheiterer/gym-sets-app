@@ -13,6 +13,9 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.wearostrainingmanagement.appContainer
 import com.example.wearostrainingmanagement.data.muscles.MuscleTargets
+import com.example.wearostrainingmanagement.data.workout.LastBlock
+import com.example.wearostrainingmanagement.data.workout.WorkoutStatus
+import com.example.wearostrainingmanagement.tile.TileAction
 import androidx.lifecycle.viewModelScope
 import com.example.wearostrainingmanagement.service.TimerService
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -34,6 +37,12 @@ import kotlinx.coroutines.launch
 class TimerViewModel(
     /** Saves the sets of a finished or interrupted block for its muscles. */
     private val recordBlock: (MuscleTargets, Int) -> Unit = { _, _ -> },
+    /** Tells the tile and complication what the timer is doing. */
+    private val publishStatus: (WorkoutStatus) -> Unit = {},
+    /** Remembers each started block so the tile can repeat it. */
+    private val saveLastBlock: (LastBlock) -> Unit = {},
+    private val lastBlock: () -> LastBlock? = { null },
+    private val clock: () -> Long = System::currentTimeMillis,
 ) : ViewModel() {
 
     @SuppressLint("StaticFieldLeak") // Service is properly bound/unbound in lifecycle
@@ -96,7 +105,9 @@ class TimerViewModel(
         val service = timerService ?: return
         serviceObserverJobs = listOf(
             service.remainingTimeMillis
-                .onEach { _remainingTimeMillis.value = it }
+                // A stopped service reports 0. Ignore it, or binding after a
+                // block started from the tile would wipe the block's rest.
+                .onEach { if (it > 0L || service.isTimerRunning.value) _remainingTimeMillis.value = it }
                 .launchIn(viewModelScope),
             observeRunningState(service)
         )
@@ -179,6 +190,59 @@ class TimerViewModel(
         _activityPhase.update { ActivityPhase.REST }
         _remainingTimeMillis.update { newRestTimeMillis } // Use the validated parameter
         _timerState.update { TimerState.PAUSED }
+        saveLastBlock(LastBlock(sets, newRestTimeMillis, targets))
+    }
+
+    /** Runs a button pressed on the tile, which opened the app with it. */
+    fun onTileAction(action: TileAction) {
+        when (action) {
+            TileAction.PLAY_LAST -> {
+                if (_activityPhase.value == ActivityPhase.REST) return
+                val block = lastBlock() ?: return
+                val restSeconds = (block.restMillis / 1000L).toInt()
+                startWorkout(restSeconds / 60, restSeconds % 60, block.sets, block.targets)
+            }
+            TileAction.TOGGLE ->
+                if (_activityPhase.value == ActivityPhase.REST) toggleStartPause()
+            TileAction.SKIP -> skipSet()
+        }
+    }
+
+    private var completedAt = 0L
+
+    /** The status as the tile sees it. Running rests carry a wall-clock deadline. */
+    internal fun currentStatus(): WorkoutStatus = when (_activityPhase.value) {
+        ActivityPhase.IDLE -> WorkoutStatus.Idle
+        ActivityPhase.REST -> {
+            val running = _timerState.value == TimerState.RUNNING
+            WorkoutStatus.Resting(
+                set = _currentSet.value,
+                totalSets = _totalSets.value,
+                restMillis = _restTimeMillis.value,
+                targets = _targets.value,
+                deadlineEpochMillis = if (running) clock() + _remainingTimeMillis.value else null,
+                pausedRemainingMillis = if (running) 0L else _remainingTimeMillis.value,
+            )
+        }
+        ActivityPhase.COMPLETED -> WorkoutStatus.Completed(_targets.value, _totalSets.value, completedAt)
+    }
+
+    init {
+        // Publish on state changes only. The paused time left is part of the
+        // key, but not the running one, which ticks every second.
+        val pausedRemaining = combine(_remainingTimeMillis, _timerState) { millis, state ->
+            if (state == TimerState.RUNNING) null else millis
+        }
+        combine(
+            _activityPhase, _timerState, _currentSet, _targets, pausedRemaining,
+        ) { phase, _, _, _, _ ->
+            if (phase == ActivityPhase.COMPLETED && completedAt == 0L) completedAt = clock()
+            if (phase != ActivityPhase.COMPLETED) completedAt = 0L
+            currentStatus()
+        }
+            .distinctUntilChanged { old, new -> old.sameStateAs(new) }
+            .onEach(publishStatus)
+            .launchIn(viewModelScope)
     }
 
 
@@ -251,6 +315,7 @@ class TimerViewModel(
         recordInterruptedBlock()
         // Clean up service connections and coroutines
         timerService?.stopTimer()
+        publishStatus(WorkoutStatus.Idle)
     }
 
     /** All sets done: save them and show the completion screen. */
@@ -293,8 +358,27 @@ class TimerViewModel(
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val repository = this[APPLICATION_KEY]!!.appContainer.muscleRepository
-                TimerViewModel(recordBlock = repository::recordBlock)
+                val status = this[APPLICATION_KEY]!!.appContainer.workoutStatusRepository
+                TimerViewModel(
+                    recordBlock = repository::recordBlock,
+                    publishStatus = status::publish,
+                    saveLastBlock = status::saveLastBlock,
+                    lastBlock = { status.lastBlock.value },
+                )
             }
         }
     }
+}
+
+/**
+ * Same state apart from a running deadline that moved by less than a second,
+ * which only reflects when the status was computed.
+ */
+private fun WorkoutStatus.sameStateAs(other: WorkoutStatus): Boolean {
+    if (this !is WorkoutStatus.Resting || other !is WorkoutStatus.Resting) return this == other
+    val a = deadlineEpochMillis
+    val b = other.deadlineEpochMillis
+    if ((a == null) != (b == null)) return false
+    val closeDeadline = a == null || b == null || kotlin.math.abs(a - b) < 1_000L
+    return closeDeadline && copy(deadlineEpochMillis = b) == other
 }

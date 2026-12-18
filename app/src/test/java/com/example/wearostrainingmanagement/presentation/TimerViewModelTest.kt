@@ -251,4 +251,112 @@ class TimerViewModelTest {
         vm.startWorkout(0, 30, 1)
         assertEquals(chest, vm.targets.value)
     }
+
+    // --- Tile status ---
+
+    private class StatusSpy {
+        val published = mutableListOf<com.example.wearostrainingmanagement.data.workout.WorkoutStatus>()
+        var lastBlock: com.example.wearostrainingmanagement.data.workout.LastBlock? = null
+    }
+
+    private fun tileViewModel(spy: StatusSpy, now: () -> Long = { 1_000L }) = TimerViewModel(
+        publishStatus = { spy.published += it },
+        saveLastBlock = { spy.lastBlock = it },
+        lastBlock = { spy.lastBlock },
+        clock = now,
+    )
+
+    @Test
+    fun `starting a block publishes a paused rest and remembers the block`() = runTest {
+        val spy = StatusSpy()
+        val vm = tileViewModel(spy)
+        val targets = MuscleTargets(MuscleGroup.BACK)
+        vm.startWorkout(1, 0, 3, targets)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(
+            com.example.wearostrainingmanagement.data.workout.WorkoutStatus.Resting(
+                set = 1, totalSets = 3, restMillis = 60_000L, targets = targets,
+                deadlineEpochMillis = null, pausedRemainingMillis = 60_000L,
+            ),
+            spy.published.last(),
+        )
+        assertEquals(
+            com.example.wearostrainingmanagement.data.workout.LastBlock(3, 60_000L, targets),
+            spy.lastBlock,
+        )
+    }
+
+    @Test
+    fun `a running rest publishes its deadline once, not every tick`() = runTest {
+        val spy = StatusSpy()
+        var now = 5_000L
+        val vm = tileViewModel(spy) { now }
+        vm.startWorkout(1, 0, 3)
+        vm.setPreviewState(ActivityPhase.REST, TimerState.RUNNING, 1, 60_000L)
+        testDispatcher.scheduler.advanceUntilIdle()
+        val published = spy.published.size
+        // One second later, the service ticks.
+        now += 1_000L
+        vm.setPreviewState(ActivityPhase.REST, TimerState.RUNNING, 1, 59_000L)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        val status = spy.published.last()
+            as com.example.wearostrainingmanagement.data.workout.WorkoutStatus.Resting
+        assertEquals(65_000L, status.deadlineEpochMillis)
+        assertEquals(published, spy.published.size)
+    }
+
+    @Test
+    fun `finishing the last set publishes completed, reset publishes idle`() = runTest {
+        val spy = StatusSpy()
+        val vm = tileViewModel(spy) { 7_000L }
+        vm.startWorkout(0, 30, 1, MuscleTargets(MuscleGroup.CHEST))
+        testDispatcher.scheduler.advanceUntilIdle()
+        vm.skipSet()
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertEquals(
+            com.example.wearostrainingmanagement.data.workout.WorkoutStatus.Completed(
+                MuscleTargets(MuscleGroup.CHEST), 1, 7_000L,
+            ),
+            spy.published.last(),
+        )
+
+        vm.resetTimer()
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertEquals(
+            com.example.wearostrainingmanagement.data.workout.WorkoutStatus.Idle,
+            spy.published.last(),
+        )
+    }
+
+    @Test
+    fun `tile play starts the last block, ignored mid-block`() = runTest {
+        val spy = StatusSpy()
+        val targets = MuscleTargets(MuscleGroup.QUADS, setOf(MuscleGroup.GLUTES))
+        spy.lastBlock = com.example.wearostrainingmanagement.data.workout.LastBlock(4, 90_000L, targets)
+        val vm = tileViewModel(spy)
+
+        vm.onTileAction(com.example.wearostrainingmanagement.tile.TileAction.PLAY_LAST)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(ActivityPhase.REST, vm.activityPhase.value)
+        assertEquals(4, vm.totalSets.value)
+        assertEquals(90_000L, vm.totalRestTime.value)
+        assertEquals(targets, vm.targets.value)
+
+        vm.skipSet()
+        vm.onTileAction(com.example.wearostrainingmanagement.tile.TileAction.PLAY_LAST)
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertEquals(2, vm.currentSet.value)
+    }
+
+    @Test
+    fun `tile skip moves to the next set`() = runTest {
+        val vm = tileViewModel(StatusSpy())
+        vm.startWorkout(1, 0, 3)
+        vm.onTileAction(com.example.wearostrainingmanagement.tile.TileAction.SKIP)
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertEquals(2, vm.currentSet.value)
+    }
 }
