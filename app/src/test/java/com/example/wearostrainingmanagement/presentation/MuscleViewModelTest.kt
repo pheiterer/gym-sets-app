@@ -1,32 +1,40 @@
 package com.example.wearostrainingmanagement.presentation
 
 import com.example.wearostrainingmanagement.data.muscles.BodyRegion
+import com.example.wearostrainingmanagement.data.muscles.FakeMuscleStore
 import com.example.wearostrainingmanagement.data.muscles.MuscleGroup
+import com.example.wearostrainingmanagement.data.muscles.MuscleHistory
 import com.example.wearostrainingmanagement.data.muscles.MuscleRepository
-import com.example.wearostrainingmanagement.data.muscles.TrainingRecord
+import com.example.wearostrainingmanagement.data.muscles.MuscleTargets
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import java.time.LocalDate
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class MuscleViewModelTest {
-
-    private class FakeMuscleRepository(
-        initial: Map<MuscleGroup, TrainingRecord> = emptyMap()
-    ) : MuscleRepository {
-        val saved = initial.toMutableMap()
-        override fun load() = saved.toMap()
-        override fun save(group: MuscleGroup, record: TrainingRecord) {
-            saved[group] = record
-        }
-    }
 
     private var today = LocalDate.of(2026, 12, 17)
 
+    @Before
+    fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
+
+    @After
+    fun tearDown() = Dispatchers.resetMain()
+
+    private fun viewModel(initial: Map<MuscleGroup, MuscleHistory> = emptyMap()) =
+        MuscleViewModel(MuscleRepository(FakeMuscleStore(initial)) { today })
+
     @Test
-    fun `toggling marks groups for today and persists them`() {
-        val repository = FakeMuscleRepository()
-        val viewModel = MuscleViewModel(repository) { today }
+    fun `toggling marks groups for today`() {
+        val viewModel = viewModel()
 
         viewModel.toggle(MuscleGroup.CHEST)
         viewModel.toggle(MuscleGroup.BICEPS)
@@ -35,35 +43,66 @@ class MuscleViewModelTest {
         assertEquals(listOf(MuscleGroup.CHEST, MuscleGroup.BICEPS), state.trainedToday)
         assertEquals(2, state.trainedTodayIn(BodyRegion.UPPER))
         assertEquals(0, state.trainedTodayIn(BodyRegion.LOWER))
-        assertEquals(today, repository.saved[MuscleGroup.CHEST]?.last)
     }
 
     @Test
-    fun `unmarking restores the stored previous date`() {
+    fun `unmarking restores the previous date`() {
         val lastWeek = today.minusDays(7)
-        val repository = FakeMuscleRepository(mapOf(MuscleGroup.QUADS to TrainingRecord(last = lastWeek)))
-        val viewModel = MuscleViewModel(repository) { today }
+        val viewModel = viewModel(mapOf(MuscleGroup.QUADS to MuscleHistory().add(lastWeek, 6)))
 
         viewModel.toggle(MuscleGroup.QUADS)
         viewModel.toggle(MuscleGroup.QUADS)
 
-        assertEquals(lastWeek, viewModel.state.value.recordOf(MuscleGroup.QUADS).last)
-        assertEquals(TrainingRecord(last = lastWeek), repository.saved[MuscleGroup.QUADS])
+        assertEquals(lastWeek, viewModel.state.value.historyOf(MuscleGroup.QUADS).last)
         assertTrue(viewModel.state.value.trainedToday.isEmpty())
     }
 
     @Test
     fun `refreshToday moves to the next day after midnight`() {
-        val viewModel = MuscleViewModel(FakeMuscleRepository()) { today }
+        val viewModel = viewModel()
         viewModel.toggle(MuscleGroup.CALVES)
 
         today = today.plusDays(1)
         viewModel.refreshToday()
 
         assertTrue(viewModel.state.value.trainedToday.isEmpty())
+    }
+
+    @Test
+    fun `sets recorded elsewhere show up in the state`() {
+        val repository = MuscleRepository(FakeMuscleStore()) { today }
+        val viewModel = MuscleViewModel(repository)
+
+        repository.recordBlock(MuscleTargets(MuscleGroup.CHEST, setOf(MuscleGroup.TRICEPS)), 3)
+
+        val state = viewModel.state.value
+        assertEquals(6, state.weeklyHalfSets(MuscleGroup.CHEST))
+        assertEquals(3, state.weeklyHalfSets(MuscleGroup.TRICEPS))
+    }
+
+    @Test
+    fun `weekly volume covers the last seven days only`() {
+        val history = MuscleHistory().add(today.minusDays(6), 4).add(today.minusDays(7), 10)
+        val state = viewModel(mapOf(MuscleGroup.BACK to history)).state.value
+        assertEquals(4, state.weeklyHalfSets(MuscleGroup.BACK))
+    }
+
+    @Test
+    fun `suggests never-trained and oldest due muscles first, skipping fresh ones`() {
+        val fresh = MuscleHistory().add(today.minusDays(1), 2)
+        val due = MuscleHistory().add(today.minusDays(5), 2)
+        val old = MuscleHistory().add(today.minusDays(20), 2)
+        val histories = MuscleGroup.entries.associateWith { fresh } +
+            mapOf(MuscleGroup.BACK to due, MuscleGroup.QUADS to old)
         assertEquals(
-            today.minusDays(1),
-            viewModel.state.value.recordOf(MuscleGroup.CALVES).last
+            listOf(MuscleGroup.QUADS, MuscleGroup.BACK),
+            viewModel(histories).state.value.suggested
+        )
+
+        val withNever = histories - MuscleGroup.CALVES
+        assertEquals(
+            listOf(MuscleGroup.CALVES, MuscleGroup.QUADS),
+            viewModel(withNever).state.value.suggested
         )
     }
 }

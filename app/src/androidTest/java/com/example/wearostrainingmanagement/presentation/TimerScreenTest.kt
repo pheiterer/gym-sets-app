@@ -16,15 +16,26 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performScrollToNode
 import org.junit.Rule
 import org.junit.Test
 
 class TimerScreenTest {
 
-    @get:Rule
+    // Outermost: the tests run against the installed app's own storage, so put
+    // the muscle history back only after the activity has closed (closing it
+    // mid-block records sets too).
+    @get:Rule(order = 0)
+    val muscleHistoryRule = RestoreMuscleHistoryRule()
+
+    @get:Rule(order = 1)
     val permissionRule = TestPermissionRule.grant()
 
-    @get:Rule
+    @get:Rule(order = 2)
     val composeTestRule = createAndroidComposeRule<MainActivity>()
 
     @Test
@@ -41,7 +52,7 @@ class TimerScreenTest {
     fun testStartButtonTransitionsToRestState() {
         composeTestRule.waitForIdle()
         // Find the "Start" button and click it.
-        composeTestRule.onNodeWithContentDescription("Start Timer").performClick()
+        startBlock()
         composeTestRule.waitForIdle()
 
         // After clicking "Start", the UI should transition to the REST state.
@@ -56,7 +67,7 @@ class TimerScreenTest {
     fun testStopButtonTransitionsToIdleState() {
         composeTestRule.waitForIdle()
         // First, start the timer to get to the REST state.
-        composeTestRule.onNodeWithContentDescription("Start Timer").performClick()
+        startBlock()
         composeTestRule.waitForIdle()
 
         // Now, find the "Stop" button by its content description and click it.
@@ -71,7 +82,7 @@ class TimerScreenTest {
     fun testPauseAndResumeFromRestState() {
         composeTestRule.waitForIdle()
         // First, start the timer to get to the REST state.
-        composeTestRule.onNodeWithContentDescription("Start Timer").performClick()
+        startBlock()
         composeTestRule.waitForIdle()
 
         // Click the "Play" button to start the timer.
@@ -99,7 +110,7 @@ class TimerScreenTest {
     fun testResetRestTimeButton() {
         composeTestRule.waitForIdle()
         // First, start the timer to get to the REST state.
-        composeTestRule.onNodeWithContentDescription("Start Timer").performClick()
+        startBlock()
         composeTestRule.waitForIdle()
 
         // Click the "Play" button to start the timer.
@@ -136,7 +147,7 @@ class TimerScreenTest {
         composeTestRule.waitForIdle()
 
         // Start the timer
-        composeTestRule.onNodeWithContentDescription("Start Timer").performClick()
+        startBlock()
         composeTestRule.waitForIdle()
 
         // Start the rest
@@ -172,7 +183,7 @@ class TimerScreenTest {
         composeTestRule.waitForIdle()
 
         // Start the timer
-        composeTestRule.onNodeWithContentDescription("Start Timer").performClick()
+        startBlock()
         composeTestRule.waitForIdle()
 
         // Start the rest
@@ -206,7 +217,7 @@ class TimerScreenTest {
         composeTestRule.waitForIdle()
 
         // Start the timer
-        composeTestRule.onNodeWithContentDescription("Start Timer").performClick()
+        startBlock()
         composeTestRule.waitForIdle()
 
         // Start the rest
@@ -231,7 +242,7 @@ class TimerScreenTest {
 
 
         // Start the timer (this will be in paused state initially)
-        composeTestRule.onNodeWithContentDescription("Start Timer").performClick()
+        startBlock()
         composeTestRule.waitForIdle()
 
         // Verify we're in the first set
@@ -271,17 +282,55 @@ class TimerScreenTest {
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithText("Upper body").performClick()
         composeTestRule.waitForIdle()
-
-        // Mark chest: it shows up as trained today
         composeTestRule.onNodeWithTag("muscle_CHEST").performClick()
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("muscle_CHEST").assertIsOn()
 
-        // Unmark it again so the test leaves no data behind
-        composeTestRule.onNodeWithTag("muscle_CHEST").performClick()
+        // Toggle twice and check it flips each time; the starting state depends on the data.
+        val toggle = composeTestRule.onNodeWithTag("trained_today")
+        val wasOn = toggle.fetchSemanticsNode().config[SemanticsProperties.ToggleableState] == ToggleableState.On
+        toggle.performClick()
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("muscle_CHEST").assertIsOff()
+        if (wasOn) toggle.assertIsOff() else toggle.assertIsOn()
+        toggle.performClick()
+        composeTestRule.waitForIdle()
+        if (wasOn) toggle.assertIsOn() else toggle.assertIsOff()
     }
+
+    @Test
+    fun testChosenMusclesShowOnChipAndStartDirectly() {
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("Choose muscle").assertIsDisplayed()
+
+        composeTestRule.onNodeWithTag("target_chip").performClick()
+        composeTestRule.waitForIdle()
+        clickInList("main_BACK")
+        clickInList("secondary_BICEPS")
+        clickInList("targets_done")
+
+        // Opened from the chip, so Done returns to setup without starting
+        composeTestRule.onNodeWithText("Back +1").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Start Timer").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("Set 1 of 3").assertIsDisplayed()
+    }
+
+    /**
+     * Presses Start. No muscle is chosen yet, so the app asks for one first;
+     * picking chest and tapping Done starts the block.
+     */
+    private fun startBlock() {
+        composeTestRule.onNodeWithContentDescription("Start Timer").performClick()
+        composeTestRule.waitForIdle()
+        clickInList("main_CHEST")
+        clickInList("targets_done")
+    }
+
+    private fun clickInList(tag: String) {
+        composeTestRule.onNode(hasScrollAction()).performScrollToNode(hasTestTag(tag))
+        composeTestRule.onNodeWithTag(tag).performClick()
+        composeTestRule.waitForIdle()
+    }
+
 
     /**
      * Scrolls the picker described by [label] until it reports [target].

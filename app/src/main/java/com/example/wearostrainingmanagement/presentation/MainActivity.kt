@@ -55,7 +55,7 @@ class MainActivity : ComponentActivity() {
         installSplashScreen()
         super.onCreate(savedInstanceState)
 
-        val viewModel: TimerViewModel by viewModels()
+        val viewModel: TimerViewModel by viewModels { TimerViewModel.Factory }
 
         ambientObserver = AmbientLifecycleObserver(this, ambientCallback)
         lifecycle.addObserver(ambientObserver)

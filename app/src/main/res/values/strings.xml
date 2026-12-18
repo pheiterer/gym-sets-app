@@ -46,4 +46,19 @@
     <string name="sets_picker">Sets picker</string>
     <string name="rest_picker">Rest Time picker</string>
     <string name="set_of">Set %1$d of %2$d</string>
+    <string name="choose_muscle">Choose muscle</string>
+    <string name="target_with_more">%1$s +%2$d</string>
+    <string name="main_muscle">Main muscle</string>
+    <string name="also_worked">Also worked</string>
+    <string name="optional">Optional</string>
+    <string name="done">Done</string>
+    <string name="suggested">Suggested</string>
+    <string name="suggested_today">Today: %1$s</string>
+    <string name="trained_today">Trained today</string>
+    <string name="this_week">This week: %1$s</string>
+    <string name="history">History</string>
+    <string name="no_history">Not trained yet</string>
+    <string name="marked_by_hand">Marked</string>
+    <string name="sets_count">%1$s sets</string>
+    <string name="one_set">1 set</string>
 </resources>

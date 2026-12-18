@@ -10,6 +10,8 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
+import com.example.wearostrainingmanagement.data.muscles.MuscleGroup
+import com.example.wearostrainingmanagement.data.muscles.MuscleTargets
 
 @ExperimentalCoroutinesApi
 class TimerViewModelTest {
@@ -203,5 +205,50 @@ class TimerViewModelTest {
         viewModel.setPreviewState(ActivityPhase.REST, TimerState.RUNNING, 1, 0L)
         testDispatcher.scheduler.advanceUntilIdle()
         assertEquals(false, viewModel.isFinalCountdown.value)
+    }
+
+    private val recorded = mutableListOf<Pair<MuscleTargets, Int>>()
+    private val chest = MuscleTargets(MuscleGroup.CHEST, setOf(MuscleGroup.TRICEPS))
+
+    private fun recordingViewModel() = TimerViewModel(recordBlock = { t, s -> recorded += t to s })
+
+    @Test
+    fun `finishing all sets records the block once`() = runTest {
+        val vm = recordingViewModel()
+        vm.startWorkout(0, 30, 2, chest)
+        vm.skipSet()
+        vm.skipSet()
+        assertEquals(ActivityPhase.COMPLETED, vm.activityPhase.value)
+        vm.resetTimer() // "Return to start" must not record again
+        assertEquals(listOf(chest to 2), recorded)
+    }
+
+    @Test
+    fun `stopping mid-block records only the sets done`() = runTest {
+        val vm = recordingViewModel()
+        vm.startWorkout(0, 30, 4, chest)
+        vm.skipSet() // set 1 done, now resting before set 2 starts
+        vm.setPreviewState(ActivityPhase.REST, TimerState.PAUSED, 2, 30_000L)
+        vm.resetTimer()
+        assertEquals(listOf(chest to 1), recorded)
+    }
+
+    @Test
+    fun `a set counts once its rest has started`() = runTest {
+        val vm = recordingViewModel()
+        vm.startWorkout(0, 30, 4, chest)
+        vm.setPreviewState(ActivityPhase.REST, TimerState.PAUSED, 2, 12_000L)
+        assertEquals(2, vm.setsDone())
+        vm.setPreviewState(ActivityPhase.REST, TimerState.PAUSED, 2, 30_000L)
+        assertEquals(1, vm.setsDone())
+    }
+
+    @Test
+    fun `start again reuses the previous muscles`() = runTest {
+        val vm = recordingViewModel()
+        vm.startWorkout(0, 30, 1, chest)
+        vm.skipSet()
+        vm.startWorkout(0, 30, 1)
+        assertEquals(chest, vm.targets.value)
     }
 }

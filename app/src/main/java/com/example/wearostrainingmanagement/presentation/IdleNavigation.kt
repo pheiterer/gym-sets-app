@@ -8,26 +8,33 @@ import androidx.wear.compose.navigation.SwipeDismissableNavHost
 import androidx.wear.compose.navigation.composable
 import androidx.wear.compose.navigation.rememberSwipeDismissableNavController
 import com.example.wearostrainingmanagement.data.muscles.BodyRegion
+import com.example.wearostrainingmanagement.data.muscles.MuscleGroup
+import com.example.wearostrainingmanagement.data.muscles.MuscleTargets
 
-/** Routes of the setup flow shown before a workout starts. */
+/** Routes of the setup flow shown before a block starts. */
 private object IdleRoutes {
     const val HOME = "home"
+    const val TARGET_MAIN = "target"
+    const val TARGET_SECONDARY = "target/secondary"
     const val MUSCLE_REGIONS = "muscles"
     const val MUSCLE_GROUPS = "muscles/{region}"
+    const val MUSCLE_DETAIL = "muscle/{group}"
     fun muscleGroups(region: BodyRegion) = "muscles/${region.name}"
+    fun muscleDetail(group: MuscleGroup) = "muscle/${group.name}"
 }
 
 /**
- * Setup flow: the Muscles / Sets / Rest pager, plus the muscle picker screens.
- * Uses Wear's SwipeDismissableNavHost so swiping right goes back a level.
+ * Setup flow: the Muscles | Setup pager, choosing the block's muscles, and the
+ * muscle history screens. Uses Wear's SwipeDismissableNavHost so swiping right
+ * goes back a level.
  */
 @Composable
 fun IdleNavigation(
     muscleViewModel: MuscleViewModel,
-    onTimerStart: (sets: Int, restTimeSeconds: Int) -> Unit,
+    onTimerStart: (sets: Int, restTimeSeconds: Int, targets: MuscleTargets) -> Unit,
 ) {
     val navController = rememberSwipeDismissableNavController()
-    // Hoisted above the NavHost so picks survive a trip to the muscle screens.
+    // Hoisted above the NavHost so picks survive a trip to other screens.
     val setupState = rememberWorkoutSetupState()
     val muscleState by muscleViewModel.state.collectAsStateWithLifecycle()
 
@@ -38,6 +45,10 @@ fun IdleNavigation(
             SetupPager(
                 setupState = setupState,
                 onTimerStart = onTimerStart,
+                onChooseTargets = {
+                    muscleViewModel.refreshToday()
+                    navController.navigate(IdleRoutes.TARGET_MAIN)
+                },
                 musclesPage = {
                     MusclesPage(
                         state = muscleState,
@@ -46,6 +57,34 @@ fun IdleNavigation(
                             navController.navigate(IdleRoutes.MUSCLE_REGIONS)
                         }
                     )
+                }
+            )
+        }
+        composable(IdleRoutes.TARGET_MAIN) {
+            MainMuscleScreen(
+                state = muscleState,
+                selected = setupState.primary,
+                onSelect = { group ->
+                    setupState.choosePrimary(group)
+                    navController.navigate(IdleRoutes.TARGET_SECONDARY)
+                }
+            )
+        }
+        composable(IdleRoutes.TARGET_SECONDARY) {
+            val primary = setupState.primary ?: return@composable
+            SecondaryMusclesScreen(
+                state = muscleState,
+                primary = primary,
+                selected = setupState.secondary,
+                onToggle = setupState::toggleSecondary,
+                onDone = {
+                    val startNow = setupState.startWhenTargetsChosen
+                    setupState.startWhenTargetsChosen = false
+                    navController.popBackStack(IdleRoutes.HOME, inclusive = false)
+                    val targets = setupState.targets
+                    if (startNow && targets != null) {
+                        onTimerStart(setupState.sets, setupState.restSeconds, targets)
+                    }
                 }
             )
         }
@@ -62,7 +101,17 @@ fun IdleNavigation(
             MuscleGroupsScreen(
                 region = region,
                 state = muscleState,
-                onToggle = muscleViewModel::toggle
+                onOpen = { navController.navigate(IdleRoutes.muscleDetail(it)) }
+            )
+        }
+        composable(IdleRoutes.MUSCLE_DETAIL) { entry ->
+            val group = entry.arguments?.getString("group")
+                ?.let { name -> MuscleGroup.entries.firstOrNull { it.name == name } }
+                ?: return@composable
+            MuscleDetailScreen(
+                group = group,
+                state = muscleState,
+                onToggle = { muscleViewModel.toggle(group) }
             )
         }
     }

@@ -1,44 +1,40 @@
 package com.example.wearostrainingmanagement.data.muscles
 
-import android.content.Context
-import android.content.SharedPreferences
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import java.time.LocalDate
 
-interface MuscleRepository {
-    fun load(): Map<MuscleGroup, TrainingRecord>
-    fun save(group: MuscleGroup, record: TrainingRecord)
-}
+/**
+ * Single source of truth for training history. Screens and the timer both
+ * write through here, so whoever reads [histories] always sees the latest.
+ */
+class MuscleRepository(
+    private val store: MuscleStore,
+    private val clock: () -> LocalDate = LocalDate::now,
+) {
+    private val _histories = MutableStateFlow(store.load())
+    val histories: StateFlow<Map<MuscleGroup, MuscleHistory>> = _histories.asStateFlow()
 
-/** Keeps training dates on the watch only, as epoch days in SharedPreferences. */
-class SharedPrefsMuscleRepository(context: Context) : MuscleRepository {
+    fun today(): LocalDate = clock()
 
-    private val prefs: SharedPreferences =
-        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    fun toggle(group: MuscleGroup) = update(group) { it.toggle(clock()) }
 
-    override fun load(): Map<MuscleGroup, TrainingRecord> =
-        MuscleGroup.entries.associateWith { group ->
-            TrainingRecord(
-                last = prefs.getDate(lastKey(group)),
-                previous = prefs.getDate(previousKey(group)),
-            )
+    /** Records a finished (or interrupted) block. Zero sets records nothing. */
+    fun recordBlock(targets: MuscleTargets, sets: Int) {
+        if (sets <= 0) return
+        val today = clock()
+        targets.halfSetsFor(sets).forEach { (group, halfSets) ->
+            update(group) { it.add(today, halfSets) }
         }
-
-    override fun save(group: MuscleGroup, record: TrainingRecord) {
-        prefs.edit()
-            .putDate(lastKey(group), record.last)
-            .putDate(previousKey(group), record.previous)
-            .apply()
     }
 
-    private fun SharedPreferences.getDate(key: String): LocalDate? =
-        if (contains(key)) LocalDate.ofEpochDay(getLong(key, 0L)) else null
-
-    private fun SharedPreferences.Editor.putDate(key: String, date: LocalDate?) =
-        if (date == null) remove(key) else putLong(key, date.toEpochDay())
-
-    private companion object {
-        const val PREFS_NAME = "muscle_history"
-        fun lastKey(group: MuscleGroup) = "${group.name}.last"
-        fun previousKey(group: MuscleGroup) = "${group.name}.previous"
+    private fun update(group: MuscleGroup, change: (MuscleHistory) -> MuscleHistory) {
+        _histories.update { current ->
+            val updated = change(current[group] ?: MuscleHistory())
+            store.save(group, updated)
+            current + (group to updated)
+        }
     }
 }
