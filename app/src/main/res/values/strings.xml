@@ -75,4 +75,9 @@
     <string name="complication_label">Rest left</string>
     <string name="complication_description">Rest time left</string>
     <string name="complication_done">Done</string>
+    <string name="end_workout">End Workout</string>
+    <string name="heart_rate_bpm">Heart rate %1$d bpm</string>
+    <string name="workout_session">Workout</string>
+    <string name="workout_in_progress">Workout in progress</string>
+    <string name="workout_ends_soon">Ends %1$d min after the last block</string>
 </resources>

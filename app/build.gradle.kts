@@ -79,6 +79,10 @@ dependencies {
     implementation(libs.wear.protolayout.material3)
     implementation(libs.wear.complications.data.source)
     implementation(libs.concurrent.futures)
+    implementation(libs.health.services.client)
+    // The tile service returns Guava futures; Health Services only puts Guava on
+    // the runtime classpath, so declare it for compilation too.
+    implementation(libs.guava)
     
     androidTestImplementation(platform(libs.compose.bom))
     androidTestImplementation(libs.ui.test.junit4)

@@ -11,6 +11,8 @@ class GymSetsApplication : Application() {
         super.onCreate()
         // A rest saved by a process that died can't still be running.
         container.workoutStatusRepository.dropRestFromDeadProcess()
+        // A new process means any session saved by the last one was cut short.
+        container.recoverWorkoutSession()
     }
 }
 
