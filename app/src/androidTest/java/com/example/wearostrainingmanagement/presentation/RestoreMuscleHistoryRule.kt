@@ -6,12 +6,13 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.example.wearostrainingmanagement.appContainer
 import com.example.wearostrainingmanagement.data.muscles.DailyPlan
 import com.example.wearostrainingmanagement.data.muscles.SharedPrefsMuscleStore
+import com.example.wearostrainingmanagement.data.workout.SharedPrefsWorkoutStatusStore
 import org.junit.rules.ExternalResource
 import java.time.LocalDate
 
 /**
- * Snapshots the app's muscle history and daily plan before a test and writes
- * them back after, so UI tests can run on a real watch without touching the
+ * Snapshots the app's muscle history, daily plan and tile status (last block
+ * included) before a test and writes them back after, so UI tests can run on a real watch without touching the
  * user's data.
  *
  * By default it also saves an empty plan for today, so the daily "what will you
@@ -22,6 +23,7 @@ class RestoreMuscleHistoryRule(
 ) : ExternalResource() {
 
     private lateinit var saved: Map<String, *>
+    private lateinit var savedStatus: Map<String, *>
 
     private val context: Context
         get() = InstrumentationRegistry.getInstrumentation().targetContext
@@ -29,8 +31,12 @@ class RestoreMuscleHistoryRule(
     private val prefs: SharedPreferences
         get() = context.getSharedPreferences(SharedPrefsMuscleStore.PREFS_NAME, Context.MODE_PRIVATE)
 
+    private val statusPrefs: SharedPreferences
+        get() = context.getSharedPreferences(SharedPrefsWorkoutStatusStore.PREFS_NAME, Context.MODE_PRIVATE)
+
     override fun before() {
         saved = prefs.all
+        savedStatus = statusPrefs.all
         val store = SharedPrefsMuscleStore(context)
         if (answerTodaysPlan) {
             store.savePlan(DailyPlan(LocalDate.now(), emptyList()))
@@ -44,8 +50,14 @@ class RestoreMuscleHistoryRule(
     }
 
     override fun after() {
-        val editor = prefs.edit().clear()
-        saved.forEach { (key, value) ->
+        restore(prefs, saved)
+        restore(statusPrefs, savedStatus)
+        reloadRepository()
+    }
+
+    private fun restore(target: SharedPreferences, snapshot: Map<String, *>) {
+        val editor = target.edit().clear()
+        snapshot.forEach { (key, value) ->
             when (value) {
                 is String -> editor.putString(key, value)
                 is Long -> editor.putLong(key, value)
@@ -55,13 +67,13 @@ class RestoreMuscleHistoryRule(
             }
         }
         editor.commit()
-        reloadRepository()
     }
 
     /** The repository outlives each test in this process; make it see the rewritten prefs. */
     private fun reloadRepository() {
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
             context.appContainer.muscleRepository.reload()
+            context.appContainer.workoutStatusRepository.reload()
         }
     }
 }

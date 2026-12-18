@@ -64,4 +64,15 @@
     <string name="marked_by_hand">Marked</string>
     <string name="sets_count">%1$s sets</string>
     <string name="one_set">1 set</string>
+    <string name="tile_label">Rest timer</string>
+    <string name="tile_description">Repeat your last block and follow the rest countdown</string>
+    <string name="tile_no_block">Open to set up a block</string>
+    <string name="tile_next">Next: %1$s</string>
+    <plurals name="tile_sets">
+        <item quantity="one">%1$d set</item>
+        <item quantity="other">%1$d sets</item>
+    </plurals>
+    <string name="complication_label">Rest left</string>
+    <string name="complication_description">Rest time left</string>
+    <string name="complication_done">Done</string>
 </resources>

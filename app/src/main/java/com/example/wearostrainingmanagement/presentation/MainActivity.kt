@@ -29,6 +29,7 @@ import androidx.wear.ambient.AmbientLifecycleObserver
 import androidx.wear.compose.material3.AppScaffold
 import com.example.wearostrainingmanagement.presentation.theme.GymSetsTheme
 import com.example.wearostrainingmanagement.service.TimerService
+import com.example.wearostrainingmanagement.tile.TileAction
 
 class MainActivity : ComponentActivity() {
 
@@ -56,6 +57,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         val viewModel: TimerViewModel by viewModels { TimerViewModel.Factory }
+        // A recreated activity must not repeat the tile button that opened it.
+        if (savedInstanceState == null) runTileAction(intent)
 
         ambientObserver = AmbientLifecycleObserver(this, ambientCallback)
         lifecycle.addObserver(ambientObserver)
@@ -129,6 +132,18 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        runTileAction(intent)
+    }
+
+    private fun runTileAction(intent: Intent?) {
+        val action = TileAction.from(intent) ?: return
+        val viewModel: TimerViewModel by viewModels { TimerViewModel.Factory }
+        viewModel.onTileAction(action)
     }
 
     override fun onDestroy() {
