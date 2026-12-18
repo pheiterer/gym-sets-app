@@ -105,7 +105,9 @@ class TimerViewModel(
         val service = timerService ?: return
         serviceObserverJobs = listOf(
             service.remainingTimeMillis
-                .onEach { _remainingTimeMillis.value = it }
+                // A stopped service reports 0. Ignore it, or binding after a
+                // block started from the tile would wipe the block's rest.
+                .onEach { if (it > 0L || service.isTimerRunning.value) _remainingTimeMillis.value = it }
                 .launchIn(viewModelScope),
             observeRunningState(service)
         )

@@ -63,6 +63,13 @@ class RestTileService : TileService() {
         TileBuilders.Tile.Builder()
             .setResourcesVersion(TileRenderer.RESOURCES_VERSION)
             .setTileTimeline(timeline.build())
+            .apply {
+                // Some tile hosts (seen on a Xiaomi Watch 2) keep showing the
+                // first entry; asking again when it ends brings back idle there too.
+                if (model is TileModel.Completed) {
+                    setFreshnessIntervalMillis((model.showUntilEpochMillis - now).coerceAtLeast(1_000L))
+                }
+            }
             .build()
     }
 

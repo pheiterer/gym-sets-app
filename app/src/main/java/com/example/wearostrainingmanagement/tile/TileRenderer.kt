@@ -215,22 +215,33 @@ internal class TileRenderer(
         mainSlot = {
             val muscle = model.muscle?.let { context.getString(it.label) }
             val sets = context.resources.getQuantityString(R.plurals.tile_sets, model.sets, model.sets)
-            text(
-                text = LayoutString(listOfNotNull(muscle, sets).joinToString(" · ")),
-                typography = Typography.TITLE_MEDIUM,
-                color = onSurface,
-                maxLines = 2,
-            )
-        },
-        labelForBottomSlot = model.nextSuggestion?.let { next ->
-            {
-                text(
-                    text = LayoutString(
-                        context.getString(R.string.tile_next, context.getString(next.label))
-                    ),
-                    color = onSurfaceVariant,
+            Column.Builder()
+                .setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER)
+                .addContent(
+                    text(
+                        text = LayoutString(listOfNotNull(muscle, sets).joinToString(" · ")),
+                        typography = Typography.TITLE_MEDIUM,
+                        color = onSurface,
+                        maxLines = 2,
+                    )
                 )
-            }
+                .apply {
+                    // The layout's bottom label only shows with a bottom button,
+                    // so the suggestion goes under the summary instead.
+                    model.nextSuggestion?.let { next ->
+                        addContent(Spacer.Builder().setHeight(dp(8f)).build())
+                        addContent(
+                            text(
+                                text = LayoutString(
+                                    context.getString(R.string.tile_next, context.getString(next.label))
+                                ),
+                                typography = Typography.BODY_MEDIUM,
+                                color = onSurfaceVariant,
+                            )
+                        )
+                    }
+                }
+                .build()
         },
         onClick = launch(null, "open_done"),
     )
