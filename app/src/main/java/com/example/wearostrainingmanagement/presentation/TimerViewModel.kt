@@ -59,7 +59,11 @@ class TimerViewModel(
     private val serviceConnection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
             val binder = service as TimerService.TimerBinder
-            timerService = binder.getService()
+            val connected = binder.getService()
+            // Only finishes from now on count; on a reconnection to the same
+            // service, keep the count so one that happened meanwhile is handled.
+            if (connected !== timerService) handledFinishes = connected.finishedCount.value
+            timerService = connected
             _isServiceBound.value = true
             observeTimer()
         }
@@ -106,6 +110,26 @@ class TimerViewModel(
 
     private var serviceObserverJobs: List<Job> = emptyList()
 
+    /** [TimerService.finishedCount] up to which finished rests were handled. */
+    private var handledFinishes = 0
+
+    private fun observeFinishes(service: TimerService): Job =
+        service.finishedCount
+            .onEach { count ->
+                if (count != handledFinishes) {
+                    handledFinishes = count
+                    handleTimerCompletion()
+                }
+            }
+            .launchIn(viewModelScope)
+
+    /** Stops the service's timer; a finish not handled yet no longer matters. */
+    private fun stopServiceTimer() {
+        val service = timerService ?: return
+        service.stopTimer()
+        handledFinishes = service.finishedCount.value
+    }
+
     private fun observeTimer() {
         // Cancel collectors from a previous connection so they don't pile up.
         serviceObserverJobs.forEach { it.cancel() }
@@ -116,7 +140,8 @@ class TimerViewModel(
                 // block started from the tile would wipe the block's rest.
                 .onEach { if (it > 0L || service.isTimerRunning.value) _remainingTimeMillis.value = it }
                 .launchIn(viewModelScope),
-            observeRunningState(service)
+            observeRunningState(service),
+            observeFinishes(service),
         )
     }
 
@@ -283,7 +308,7 @@ class TimerViewModel(
 
     fun resetTimer() {
         recordInterruptedBlock()
-        timerService?.stopTimer()
+        stopServiceTimer()
         _activityPhase.update { ActivityPhase.IDLE }
         _timerState.update { TimerState.RESET }
         _currentSet.update { 1 }
@@ -298,7 +323,7 @@ class TimerViewModel(
         when (_activityPhase.value) {
             ActivityPhase.REST -> {
                 // Stop the current timer if running
-                timerService?.stopTimer()
+                stopServiceTimer()
                 
                 if (_currentSet.value < _totalSets.value) {
                     // Move to next set
@@ -328,7 +353,7 @@ class TimerViewModel(
         // Closing the app mid-block keeps the sets already done.
         recordInterruptedBlock()
         // Clean up service connections and coroutines
-        timerService?.stopTimer()
+        stopServiceTimer()
         publishStatus(WorkoutStatus.Idle)
     }
 

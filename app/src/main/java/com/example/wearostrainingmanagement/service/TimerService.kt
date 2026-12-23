@@ -23,8 +23,6 @@ import kotlinx.coroutines.flow.*
 class TimerService : Service() {
 
     companion object {
-        const val ACTION_TIMER_FINISH = "com.example.wearostrainingmanagement.TIMER_FINISH"
-
         private const val TIMER_CHANNEL_ID = "timer_channel"
         private const val COMPLETION_CHANNEL_ID = "completion_channel"
         private const val TIMER_NOTIFICATION_ID = 1
@@ -33,6 +31,7 @@ class TimerService : Service() {
         private const val FINAL_PULSE_MILLIS = 3_000L
         private const val FINAL_PULSE_DURATION_MILLIS = 60L
         private const val FINISH_VIBRATION_MILLIS = 500L
+        private const val FINISH_WAKE_MILLIS = 3_000L
 
         /** Formats a countdown as mm:ss, rounding up so the display changes exactly on each second. */
         fun formatCountdown(millis: Long): String {
@@ -74,6 +73,13 @@ class TimerService : Service() {
 
     private val _isTimerRunning = MutableStateFlow(false)
     val isTimerRunning = _isTimerRunning.asStateFlow()
+
+    /**
+     * How many rests ran to the end. A counter rather than an event, so a
+     * finish can't be missed while nobody is collecting.
+     */
+    private val _finishedCount = MutableStateFlow(0)
+    val finishedCount = _finishedCount.asStateFlow()
 
     private var timerJob: Job? = null
     private var deadlineElapsed = 0L
@@ -123,14 +129,14 @@ class TimerService : Service() {
     }
 
     private fun onTimerFinished() {
+        // Don't release right away: with the screen off the watch could sleep
+        // before the UI moves on, leaving 00:01 on the always-on display.
+        acquireWakeLock(FINISH_WAKE_MILLIS)
         _remainingTimeMillis.value = 0L
         _isTimerRunning.value = false
-        releaseWakeLock()
+        _finishedCount.update { it + 1 }
         triggerVibration()
         showCompletionNotification()
-        val intent = Intent(ACTION_TIMER_FINISH)
-        intent.setPackage(packageName)
-        sendBroadcast(intent)
     }
 
     fun pauseTimer() {
@@ -233,14 +239,14 @@ class TimerService : Service() {
         notificationManager.cancel(COMPLETION_NOTIFICATION_ID)
     }
 
-    private fun acquireWakeLock() {
+    private fun acquireWakeLock(timeoutMillis: Long = 10 * 60 * 1000L /*10 minutes*/) {
         // Reuse a single non-reference-counted lock so repeated starts don't
         // stack up extra locks that stay held until they time out.
         val lock = wakeLock ?: (getSystemService(POWER_SERVICE) as PowerManager)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "TimerService::Wakelock")
             .apply { setReferenceCounted(false) }
             .also { wakeLock = it }
-        lock.acquire(10 * 60 * 1000L /*10 minutes*/)
+        lock.acquire(timeoutMillis)
     }
 
     private fun releaseWakeLock() {
