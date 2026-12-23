@@ -1,10 +1,7 @@
 package com.example.wearostrainingmanagement.presentation
 
 import android.Manifest
-import android.content.BroadcastReceiver
-import android.content.Context
 import android.content.Intent
-import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -34,7 +31,6 @@ import com.example.wearostrainingmanagement.tile.TileAction
 
 class MainActivity : ComponentActivity() {
 
-    private lateinit var timerFinishReceiver: BroadcastReceiver
     private var isAmbient by mutableStateOf(false)
 
     private val ambientCallback = object : AmbientLifecycleObserver.AmbientLifecycleCallback {
@@ -63,18 +59,6 @@ class MainActivity : ComponentActivity() {
 
         ambientObserver = AmbientLifecycleObserver(this, ambientCallback)
         lifecycle.addObserver(ambientObserver)
-
-        timerFinishReceiver = object : BroadcastReceiver() {
-            override fun onReceive(context: Context?, intent: Intent?) {
-                viewModel.handleTimerCompletion()
-            }
-        }
-        ContextCompat.registerReceiver(
-            this,
-            timerFinishReceiver,
-            IntentFilter(TimerService.ACTION_TIMER_FINISH),
-            ContextCompat.RECEIVER_NOT_EXPORTED
-        )
 
         setContent {
             val context = LocalContext.current
@@ -164,6 +148,5 @@ class MainActivity : ComponentActivity() {
     override fun onDestroy() {
         super.onDestroy()
         lifecycle.removeObserver(ambientObserver)
-        unregisterReceiver(timerFinishReceiver)
     }
 }
